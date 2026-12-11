@@ -10,7 +10,7 @@ Last updated 2026-12-11 (GeckoView pivot, Phase 1). Older rounds below are kept 
 | Browser tool schemas: 7 tools, strict, https-only `browser_open`, selector or {x,y} click, `runBrowserTool` never throws | `core/test/browser/browser.test.ts` | RUN, pass |
 | Accessibility Service, overlay, Mode A/B, relay and macros removed; UI and store compile without them | `npm run typecheck && npm run lint && npm test && npm run build:ui` | RUN, clean (217 core / 31 UI / 7 desktop) |
 | `GeckoUrlPolicy` (https only, no credentials, about:blank) | `GeckoUrlPolicyTest.kt` | NOT RUN (no JDK/SDK here; CI compiles Kotlin, check whether CI also runs unit tests) |
-| `GeckoAgent.kt`, `GeckoAgentPlugin.kt`, GeckoView dependency | method signatures checked against `javap` of geckoview 149 | STATIC; Kotlin compile only in CI |
+| `GeckoAgent.kt`, `GeckoAgentPlugin.kt`, GeckoView dependency | method signatures checked against `javap` of geckoview 162 (build pins 149) | STATIC; Kotlin compile only in CI |
 | Everything below | | **NOT RUN on a phone** |
 
 **NOT RUN on a phone:** GeckoView startup, extension install (`ensureBuiltIn`), content-script port connect and reconnect after navigation, `readDom`/`click`/`type`/`scroll`, screenshot (`capturePixels`) while the view is hidden, overlay placement, login persistence across restarts (Google, Instagram, YouTube), memory with the UI WebView plus Gecko, APK size (about +90 MB), battery.
