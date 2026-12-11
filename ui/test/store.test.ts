@@ -76,6 +76,31 @@ describe("browser agent in chat", () => {
   });
 });
 
+describe("Composio tools in chat", () => {
+  it("only enabled tools reach the model, and a call runs through the MCP server", async () => {
+    const { store, hooks, prompts } = setup([{ tool: { name: "GITHUB_LIST_REPOS", arguments: {} } }, { reply: "You have repo1." }]);
+    const rpc: string[] = [];
+    hooks.fetch = (url, init) => {
+      if (!url.startsWith("https://mcp.test")) return undefined;
+      const b = JSON.parse(String(init?.body));
+      rpc.push(b.method);
+      if (b.id === undefined) return new Response(null, { status: 202 });
+      const result = b.method === "tools/list" ? { tools: [{ name: "GITHUB_LIST_REPOS", description: "List repos" }, { name: "GMAIL_SEND_EMAIL" }] } : b.method === "tools/call" ? { content: [{ type: "text", text: "repo1" }] } : {};
+      return new Response(JSON.stringify({ jsonrpc: "2.0", id: b.id, result }), { status: 200, headers: { "content-type": "application/json" } });
+    };
+    await store.init();
+    expect(await store.mcpConnect("https://mcp.test/x", "K")).toBe(2);
+    await store.mcpToggle("GITHUB_LIST_REPOS", true);
+    await store.send("list my repos");
+    expect(rpc).toContain("tools/call");
+    expect(prompts[0]).toContain("GITHUB_LIST_REPOS");
+    expect(prompts[0]).not.toContain("GMAIL_SEND_EMAIL");
+    expect(store.getState().items.at(-1)?.text).toBe("You have repo1.");
+    await store.mcpDisconnect();
+    expect(await store.mcp.connected()).toBe(false);
+  });
+});
+
 describe("native model store", () => {
   function localSetup() {
     const result = setup([]);

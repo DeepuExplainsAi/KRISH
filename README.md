@@ -5,20 +5,20 @@ takes screenshots for you, and uses your connected apps through your own Composi
 
 - **Own browser (GeckoView).** Persistent profile: sign in to Google, Instagram, YouTube and others once, like in a normal browser. A built-in WebExtension gives the agent
   `browser_open`, `browser_read_dom`, `browser_get_text`, `browser_click`, `browser_type`, `browser_scroll`, `browser_screenshot`.
-- **Composio MCP** *(planned)*: paste your personal Composio MCP URL or key; your connected apps become agent tools.
+- **Composio MCP:** paste your personal Composio MCP URL (and key); pick which of your connected-app tools the agent may use. Stored in the Android Keystore. Sensitive tools still ask first.
 - **Providers & Subscriptions** *(planned)*: your own API keys today; sign in to your existing ChatGPT, Gemini or Claude account later and use it at no extra API cost.
 - Plain AI chat, Panels, Projects, Tasks and alarms, History and Settings. Secrets live in the Android Keystore.
 
 Krish no longer controls other apps (no Accessibility Service). The agent works only inside its own browser.
 
-> **Status:** Phases 1-2 (Accessibility removed, GeckoView + bridge, agent loop and live browser card in chat). Compiled and unit-tested with fakes; **never run on a real phone.**
-> Composio and subscriptions are not built yet. See [HANDOFF.md](HANDOFF.md) and [CHECKLIST.md](CHECKLIST.md).
+> **Status:** Phases 1-3 (Accessibility removed, GeckoView + bridge, agent loop, live browser card, Composio MCP). Compiled and unit-tested with fakes; **never run on a real phone.**
+> Personal subscriptions are not built yet. See [HANDOFF.md](HANDOFF.md) and [CHECKLIST.md](CHECKLIST.md).
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `core/` | Shared TypeScript. `browser/` (tool schemas and driver port), `security/` (confirmation gates, pacing, activity log, consent), `privacy/` (redaction), `providers/` (AI providers), `memory/`, `local/` (on-device model catalog). |
+| `core/` | Shared TypeScript. `browser/` (tool schemas, agent loop), `mcp/` (Composio client), `security/` (confirmation gates, pacing, activity log, consent), `privacy/` (redaction), `providers/` (AI providers), `memory/`, `local/` (on-device model catalog). |
 | `ui/` | React + Vite app: Chat, Projects, Panels, Tasks, History, Providers, Settings, Security. 7 languages, light/dark theme. |
 | `android/` | Capacitor + Kotlin: `GeckoAgent` (GeckoView session, WebExtension in `assets/extension/`), Keystore secrets, AlarmManager, optional on-device model. Flavors `lite` and `full`. arm64 only. |
 | `desktop/` | Electron shell for the plain chat (no browser agent). |

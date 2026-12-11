@@ -13,3 +13,5 @@ export * from "./providers/local";
 export * from "./local/catalog";
 export * from "./security";
 export * from "./browser";
+export * from "./mcp/client";
+export * from "./mcp/integration";

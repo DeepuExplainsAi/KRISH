@@ -1,4 +1,4 @@
-import { IconChevron, IconClock, IconGear, IconHistory, IconKey, IconPanels, IconShield } from "../components/icons";
+import { IconChevron, IconClock, IconGear, IconHistory, IconKey, IconPanels, IconPlug, IconShield } from "../components/icons";
 import { useT } from "../i18n/useT";
 import type { Key } from "../i18n";
 import type { Screen } from "../state/store";
@@ -6,7 +6,7 @@ import { useApp, useAppSelector } from "../state/useStore";
 
 /** Shared with the desktop sidebar so both show the same entries. */
 export const MENU_GROUPS: [Screen, Key, () => React.JSX.Element][][] = [
-  [["providers", "providers", IconKey], ["panels", "panels", IconPanels], ["tasks", "tasks", IconClock]],
+  [["providers", "providers", IconKey], ["integrations", "integrations", IconPlug], ["panels", "panels", IconPanels], ["tasks", "tasks", IconClock]],
   [["settings", "settings", IconGear], ["history", "history", IconHistory], ["security", "security", IconShield]],
 ];
 

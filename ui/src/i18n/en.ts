@@ -198,6 +198,18 @@ export const en = {
   confirm_share: "The agent wants to share something.",
   confirm_open_app: "The agent wants to open another app.",
   confirm_unlabeled: "The agent wants to press an unlabeled button.",
+  integrations: "Integrations",
+  mcpIntro: "Connect your own Composio account. Paste the MCP URL from your Composio dashboard (and the API key if it asks for one). Your connected apps become tools the agent can use. Stored only on this phone.",
+  mcpUrl: "Composio MCP URL (https://…)",
+  mcpKey: "API key (optional)",
+  mcpConnect: "Connect",
+  mcpSync: "Sync tools",
+  mcpDisconnect: "Disconnect",
+  mcpConnected: "Connected: {n} tools, {on} turned on.",
+  mcpSynced: "{n} tools synced.",
+  mcpOffNote: "Every tool starts off. Turn on only what the agent may use. Sending, posting, paying and deleting still ask you first.",
+  mcpSearch: "Search {count} tools",
+  mcpEnable: "On",
 };
 export type Dict = typeof en;
 export type Key = keyof Dict;

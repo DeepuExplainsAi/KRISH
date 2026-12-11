@@ -3,10 +3,10 @@ import {
   Scheduler, nextRun, nextBriefAt, briefCommand, AbortedError,
   type BriefSettings, type ChatMessage, type ProviderConfig, setLocalEngine, type ModelInfo,
   BUILTIN_PROVIDERS, rankModels, LOCAL_MODEL_CATALOG, recommendedLocalModel,
-  runBrowserAgent, parseAgentStep, BROWSER_PROMPT, type BrowserCall, type ConsentKind,
+  runBrowserAgent, parseAgentStep, agentPrompt, McpIntegration, type BrowserCall, type ConsentKind,
 } from "@krish/core";
 import type { Platform } from "../platform";
-import type { LocalDeviceInfo, LocalProgress } from "../platform/types";
+import { unsupportedBrowser, type LocalDeviceInfo, type LocalProgress } from "../platform/types";
 import { createWebGpuEngine, webgpuAvailable } from "../local/webgpu";
 import { createNativeEngine } from "../local/native";
 import type { LangPref } from "../i18n";
@@ -74,7 +74,7 @@ export function migrateSettings(saved: Partial<Settings>): Partial<Settings> {
   return rest as Partial<Settings>;
 }
 
-export type Screen = "home" | "chat" | "menu" | "panels" | "projects" | "tasks" | "history" | "providers" | "settings" | "security";
+export type Screen = "home" | "chat" | "menu" | "panels" | "projects" | "tasks" | "history" | "providers" | "settings" | "security" | "integrations";
 
 export interface QueuedTask {
   id: number;
@@ -125,6 +125,8 @@ export interface State {
   browser?: BrowserView;
   /** The card is shown full screen (the user watches or takes over). */
   browserFullscreen: boolean;
+  /** Bumped whenever the Composio tool list or switches change, so screens re-render. */
+  mcpRev: number;
   confirm?: PendingConfirm;
 }
 
@@ -168,7 +170,7 @@ export class AppStore {
   state: State = {
     ready: false, screen: "home", settings: DEFAULT_SETTINGS, providers: [], freeProviders: BUILTIN_PROVIDERS, items: [], running: false, queue: [], checking: [],
     status: "idle", deviceLowRam: false, deviceTotalRamMB: 0,
-    localModels: [], localStatus: "", nativeInstalled: [], nativeProgress: {}, browserFullscreen: false,
+    localModels: [], localStatus: "", nativeInstalled: [], nativeProgress: {}, browserFullscreen: false, mcpRev: 0,
   };
   private listeners = new Set<() => void>();
   private abort?: AbortController;
@@ -182,12 +184,15 @@ export class AppStore {
   readonly panels: Panels;
   readonly scheduler: Scheduler;
   readonly router: ProviderRouter;
+  /** The user's own Composio MCP connection (URL and key in the secure store). */
+  readonly mcp: McpIntegration;
   constructor(readonly platform: Platform, private readonly opts: { providerWaits?: number[]; sleep?: (ms: number) => Promise<void> } = {}) {
     this.memory = new Memory(platform.kv);
     this.history = new History(platform.kv);
     this.projects = new Projects(platform.kv);
     this.panels = new Panels(platform.kv);
     this.scheduler = new Scheduler(platform.kv);
+    this.mcp = new McpIntegration(platform.keys, platform.kv, platform.fetch);
     this.router = new ProviderRouter({
       keys: platform.keys, kv: platform.kv, fetch: platform.fetch,
       providers: () => this.routerProviders(), sleep: opts.sleep,
@@ -269,6 +274,7 @@ export class AppStore {
     });
     this.unBrowser?.();
     this.unBrowser = this.platform.browser?.onPage((p) => this.set({ browser: { ...this.state.browser, url: p.url, title: p.title, loading: p.loading } }));
+    await this.mcp.load().catch(() => undefined);
     await this.initNativeModels();
     void this.checkUntested();
     void this.syncLists();
@@ -538,18 +544,22 @@ export class AppStore {
         project?.instructions && `Project "${project.name}": ${project.instructions}`,
       ].filter(Boolean).join("\n\n");
       const browser = this.platform.browser?.supported ? this.platform.browser : undefined;
-      const messages: ChatMessage[] = [{ role: "system", content: browser ? `${system}\n\n${BROWSER_PROMPT}` : system }, ...history, { role: "user", content: redactChat(command) }];
+      const extra = await this.mcp.extra().catch(() => undefined);
+      const agentic = browser || extra;
+      const messages: ChatMessage[] = [{ role: "system", content: agentic ? `${system}\n\n${agentPrompt(extra)}` : system }, ...history, { role: "user", content: redactChat(command) }];
       let value: string;
-      if (!browser) value = (await this.router.run(messages, parseReply, { signal: abort.signal })).value;
+      if (!agentic) value = (await this.router.run(messages, parseReply, { signal: abort.signal })).value;
       else {
         let card = false;
         try {
           value = await runBrowserAgent(messages, {
             ask: async (m) => (await this.router.run(m, parseAgentStep, { signal: abort.signal })).value,
-            driver: browser,
+            driver: browser ?? unsupportedBrowser(),
+            extra,
             signal: abort.signal,
             confirm: (kind, label) => this.askConfirm(kind, label),
             onStatus: (text) => this.push({ role: "agent", text, note: true }),
+            onExtra: (name) => this.set({ browser: { ...(this.state.browser ?? { url: "", title: "", loading: false }), action: `Using ${name.replaceAll("_", " ").toLowerCase()}` } }),
             onTool: (call) => {
               if (!card) { card = true; this.push({ role: "agent", card: true }); }
               this.set({ browser: { ...(this.state.browser ?? { url: "", title: "", loading: true }), action: describeCall(call) } });
@@ -576,6 +586,10 @@ export class AppStore {
       this.set({ confirm: { kind, label } });
     });
   }
+  async mcpConnect(url: string, key?: string) { const n = await this.mcp.connect(url, key); this.set({ mcpRev: this.state.mcpRev + 1 }); return n; }
+  async mcpSync() { const n = await this.mcp.sync(); this.set({ mcpRev: this.state.mcpRev + 1 }); return n; }
+  async mcpDisconnect() { await this.mcp.disconnect(); this.set({ mcpRev: this.state.mcpRev + 1 }); }
+  async mcpToggle(name: string, on: boolean) { await this.mcp.setEnabled(name, on); this.set({ mcpRev: this.state.mcpRev + 1 }); }
   answerPending = (yes: boolean) => this.answerConfirm?.(yes);
   setBrowserFullscreen = (on: boolean) => this.set({ browserFullscreen: on });
 

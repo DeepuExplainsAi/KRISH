@@ -12,7 +12,7 @@ import { useApp, useAppSelector } from "./state/useStore";
 
 /** Main tabs. Every other screen is reached from the Menu (avatar button). */
 const TABS: [Screen, Key][] = [["home", "home"], ["chat", "chat"], ["projects", "projects"]];
-const SUB = new Set<Screen>(["panels", "tasks", "history", "providers", "settings", "security"]);
+const SUB = new Set<Screen>(["panels", "tasks", "history", "providers", "integrations", "settings", "security"]);
 
 /** Home and Chat load with the app; every other screen is its own small file, fetched (from the device) when first opened. */
 const screenOf = (load: () => Promise<Record<string, unknown>>, name: string) => lazy(() => load().then((m) => ({ default: m[name] as React.ComponentType })));
@@ -22,6 +22,7 @@ const SCREENS: Record<Screen, React.ComponentType> = {
   projects: screenOf(() => import("./screens/Projects"), "Projects"),
   tasks: screenOf(() => import("./screens/Tasks"), "Tasks"),
   history: screenOf(() => import("./screens/History"), "History"),
+  integrations: screenOf(() => import("./screens/Integrations"), "Integrations"),
   providers: screenOf(() => import("./screens/Providers"), "Providers"),
   settings: screenOf(() => import("./screens/Settings"), "Settings"),
   security: screenOf(() => import("./screens/Security"), "Security"),

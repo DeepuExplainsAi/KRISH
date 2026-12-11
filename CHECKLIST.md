@@ -15,7 +15,8 @@ Last updated 2026-12-11 (GeckoView pivot, Phase 1). Older rounds below are kept 
 
 **NOT RUN on a phone:** GeckoView startup, extension install (`ensureBuiltIn`), content-script port connect and reconnect after navigation, `readDom`/`click`/`type`/`scroll`, screenshot (`capturePixels`) while the view is hidden, overlay placement, login persistence across restarts (Google, Instagram, YouTube), memory with the UI WebView plus Gecko, APK size (about +90 MB), battery.
 **Phase 2 (RUN with fakes):** agent loop (fencing, redaction, click gate, blocked hosts, step limit, abort) in `core/test/browser/agent.test.ts`; store flow status -> card -> reply and the confirm dialog in `ui/test/store.test.ts`. **NOT RUN:** card placement/clipping over the real GeckoView, fullscreen, scrolling the thread with a native view, screenshot of a hidden view, real model tool-call quality (JSON discipline of free models is unknown).
-**NOT BUILT:** Composio MCP, personal subscriptions (Phases 3-4 in HANDOFF).
+**Phase 3 (RUN with a fake MCP server):** JSON and SSE replies, session id and key headers, https-only, no URL in errors, connect/sync/disconnect, tools off by default, enabled-only exposure, send-type tools gated, store flow (`core/test/mcp`, `ui/test/store.test.ts`). **NOT RUN:** real Composio (auth header, endpoint, SSE shape, tool counts and latency), Keystore storage on a phone.
+**NOT BUILT:** personal subscriptions (Phase 4 in HANDOFF).
 
 Removed with the pivot, so the "Verified, phone control" results below no longer apply: allowlist/blocklist engine tests for apps, `PhoneEngine`, Mode A/B, macros, Kotlin `PackagePolicy`/`ScreenChecks`/`PhoneSession` tests. `core/security` tests (actions, pacing, activity log, consent, screen redaction) still run.
 
