@@ -1,5 +1,6 @@
 import { NO_PROVIDER_PREFIX } from "@krish/core";
 import { useEffect, useRef, useState } from "react";
+import { BrowserCard } from "../components/BrowserCard";
 import { IconClose, IconSend } from "../components/icons";
 import { useT } from "../i18n/useT";
 import { useApp, useAppSelector } from "../state/useStore";
@@ -35,12 +36,14 @@ export function Chat() {
   const items = useAppSelector((s) => s.items);
   const running = useAppSelector((s) => s.running);
   const queue = useAppSelector((s) => s.queue);
+  const confirm = useAppSelector((s) => s.confirm);
   const s = { items, running, queue };
   const { t } = useT();
   const [text, setText] = useState("");
   const end = useRef<HTMLDivElement>(null);
   // Braces matter: newer Chrome/WebView return a Promise from scrollIntoView, and a returned value is treated as the effect cleanup.
   const lastItem = items[items.length - 1];
+  const lastCard = items.reduce((m, i) => (i.card ? i.id : m), -1);
   const thinking = running && lastItem?.role === "user";
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [items.length, thinking]);
 
@@ -63,8 +66,8 @@ export function Chat() {
             </div>
           </div>
         )}
-        {s.items.map((i) => (
-          <div key={i.id} className={`msg ${i.role}${i.failed ? " failed" : ""}`}>
+        {s.items.map((i) => i.card ? <BrowserCard key={i.id} live={i.id === lastCard} /> : (
+          <div key={i.id} className={`msg ${i.role}${i.failed ? " failed" : ""}${i.note ? " note" : ""}`}>
             {i.failed && i.text?.startsWith(NO_PROVIDER_PREFIX) ? <ProviderFailure text={i.text} /> : i.text}
             {i.failed && (
               <span className="row">
@@ -84,6 +87,19 @@ export function Chat() {
         ))}
         <div ref={end} />
       </div>
+      {confirm && (
+        <div className="confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+          <div className="glass card">
+            <h4 id="confirm-title">{t("confirmTitle")}</h4>
+            <p>{t(`confirm_${confirm.kind}`)}</p>
+            <p className="muted">“{confirm.label}”</p>
+            <div className="row between">
+              <button type="button" onClick={() => app.answerPending(false)}>{t("confirmNo")}</button>
+              <button type="button" className="primary" onClick={() => app.answerPending(true)}>{t("confirmYes")}</button>
+            </div>
+          </div>
+        </div>
+      )}
       <form className="composer" onSubmit={submit}>
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder={s.running ? t("composerQueue") : t("composerPlaceholder")} enterKeyHint="send" />
         <button className="send" type="submit" aria-label={t("send")} title={t("send")} disabled={!text.trim()}><IconSend /></button>

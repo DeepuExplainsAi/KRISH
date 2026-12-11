@@ -37,6 +37,8 @@ export interface BrowserDriver {
   open(url: string): Promise<PageSnapshot>;
   readDom(): Promise<string>;
   getText(): Promise<string>;
+  /** Visible label of what a click would hit (text, aria-label, value), so the safety gate can judge it before the click. */
+  describe(target: ClickTarget): Promise<string>;
   click(target: ClickTarget): Promise<void>;
   type(selector: string, text: string): Promise<void>;
   scroll(direction: "up" | "down" | "left" | "right", amount: number): Promise<void>;
@@ -64,3 +66,5 @@ export async function runBrowserTool(driver: BrowserDriver, input: unknown): Pro
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
 }
+
+export * from "./agent";

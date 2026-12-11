@@ -1,6 +1,6 @@
 import { MemoryKeyStore, MemoryKV, type ProviderConfig } from "@krish/core";
-import { describe, expect, it } from "vitest";
-import { unsupportedLocalModel, type Platform, type LocalProgress } from "../src/platform/types";
+import { describe, expect, it, vi } from "vitest";
+import { unsupportedBrowser, unsupportedLocalModel, type Platform, type LocalProgress } from "../src/platform/types";
 import { AppStore, insertByPreset, migrateSettings, parseReply as parseAction, parseReply, SETTINGS_VERSION } from "../src/state/store";
 
 const reply = (o: object) => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(o) } }] }), { status: 200 });
@@ -28,6 +28,53 @@ function setup(script: object[]) {
   return { store: new AppStore(platform, { providerWaits: [], sleep: async () => undefined }), prompts, platform, hooks };
 }
 
+
+describe("browser agent in chat", () => {
+  function browserSetup(label: string) {
+    const x = setup([{ status: "Opening the link to check...", tool: { name: "browser_open", url: "https://example.com/" } }, { tool: { name: "browser_click", target: "#go" } }, { reply: "It says Example." }]);
+    const calls: string[] = [];
+    x.platform.browser = {
+      ...unsupportedBrowser(), supported: true,
+      open: async (url) => { calls.push(`open:${url}`); return { url, title: "Example" }; },
+      describe: async () => label, click: async (t) => { calls.push(`click:${String(t)}`); },
+    };
+    return { ...x, calls };
+  }
+
+  it("posts a status line, the live card, then the reply below it", async () => {
+    const { store, calls } = browserSetup("Menu");
+    await store.init();
+    await store.send("check example.com");
+    const items = store.getState().items;
+    expect(calls).toEqual(["open:https://example.com/", "click:#go"]);
+    const kinds = items.map((i) => (i.card ? "card" : i.note ? "note" : i.role));
+    expect(kinds).toEqual(["user", "note", "card", "agent"]);
+    expect(items[1]!.text).toBe("Opening the link to check...");
+    expect(items[3]!.text).toBe("It says Example.");
+    expect(store.getState().browser?.action).toBeUndefined();
+  });
+
+  it("asks before a sensitive click; no answer is a no", async () => {
+    const { store, calls } = browserSetup("Send message");
+    await store.init();
+    const run = store.send("do it");
+    await vi.waitFor(() => expect(store.getState().confirm).toEqual({ kind: "send", label: "Send message" }));
+    store.answerPending(false);
+    await run;
+    expect(calls).toEqual(["open:https://example.com/"]);
+    expect(store.getState().confirm).toBeUndefined();
+  });
+
+  it("clicks after the user allows it", async () => {
+    const { store, calls } = browserSetup("Pay now");
+    await store.init();
+    const run = store.send("do it");
+    await vi.waitFor(() => expect(store.getState().confirm?.kind).toBe("pay"));
+    store.answerPending(true);
+    await run;
+    expect(calls).toContain("click:#go");
+  });
+});
 
 describe("native model store", () => {
   function localSetup() {

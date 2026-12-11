@@ -22,6 +22,16 @@
       });
       return clone.outerHTML.slice(0, MAX_DOM);
     },
+    // Visible label of the control a click would hit, for the app's safety gate. Never the value of a password field.
+    describe: ({ target }) => {
+      const hit = typeof target === "string" ? find(target) : document.elementFromPoint(target.x, target.y);
+      if (!hit) throw new Error("nothing at that point");
+      const el = hit.closest("button,a,input,select,[role=button],[role=link],[role=menuitem],[onclick]") ?? hit;
+      const parts = [el.innerText, el.getAttribute("aria-label"), el.getAttribute("title"), el.getAttribute("alt"),
+        el instanceof HTMLInputElement && el.type !== "password" && ["submit", "button"].includes(el.type) ? el.value : "",
+        el instanceof HTMLButtonElement || (el instanceof HTMLInputElement && el.type === "submit") ? el.form?.getAttribute("aria-label") : ""];
+      return parts.filter(Boolean).join(" ").replace(/\s+/g, " ").trim().slice(0, 200);
+    },
     click: ({ target }) => {
       const el = typeof target === "string" ? find(target) : document.elementFromPoint(target.x, target.y);
       if (!el) throw new Error("nothing at that point");

@@ -64,7 +64,7 @@ export const SOFT_WORD_NAMES = Object.keys(SOFT_WORDS);
 
 const SECRET_HINT = new RegExp(DEFAULTS.patterns.secretField, "i");
 
-const hostBlocked = (url: string | undefined): boolean => {
+export const hostBlocked = (url: string | undefined): boolean => {
   if (!url) return false;
   let host: string;
   let path: string;

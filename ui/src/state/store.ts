@@ -3,6 +3,7 @@ import {
   Scheduler, nextRun, nextBriefAt, briefCommand, AbortedError,
   type BriefSettings, type ChatMessage, type ProviderConfig, setLocalEngine, type ModelInfo,
   BUILTIN_PROVIDERS, rankModels, LOCAL_MODEL_CATALOG, recommendedLocalModel,
+  runBrowserAgent, parseAgentStep, BROWSER_PROMPT, type BrowserCall, type ConsentKind,
 } from "@krish/core";
 import type { Platform } from "../platform";
 import type { LocalDeviceInfo, LocalProgress } from "../platform/types";
@@ -86,7 +87,16 @@ export interface ChatItem {
   text?: string;
   /** The run ended in an error: shown as an error note, not as an answer. */
   failed?: boolean;
+  /** A short progress line from the agent ("Opening the link..."). Shown, saved, but not fed back to the model. */
+  note?: boolean;
+  /** The live browser card sits here in the thread. Only the newest card shows the live browser. */
+  card?: boolean;
 }
+
+/** What the live browser card shows. `action` is the agent's current step in plain words. */
+export interface BrowserView { url: string; title: string; loading: boolean; action?: string }
+/** A sensitive click waiting for the user's yes or no. */
+export interface PendingConfirm { kind: ConsentKind; label: string }
 
 export interface State {
   ready: boolean;
@@ -112,6 +122,10 @@ export interface State {
   nativeInstalled: string[];
   nativeProgress: Record<string, LocalProgress>;
   nativeError?: string;
+  browser?: BrowserView;
+  /** The card is shown full screen (the user watches or takes over). */
+  browserFullscreen: boolean;
+  confirm?: PendingConfirm;
 }
 
 /** Screens at least this wide get the desktop layout: side panel and chat. */
@@ -134,6 +148,19 @@ const THREAD_KEY = "thread";
 /** Chat messages kept on the device and the number of recent ones the agent is shown. */
 const THREAD_KEEP = 60;
 const CHAT_CONTEXT = 12;
+const CONFIRM_MS = 60_000;
+
+/** The step in plain words, for the card's pill. */
+export function describeCall(c: BrowserCall): string {
+  switch (c.name) {
+    case "browser_open": return `Opening ${new URL(c.url).host}`;
+    case "browser_read_dom": case "browser_get_text": return "Reading the page";
+    case "browser_click": return "Clicking";
+    case "browser_type": return "Typing";
+    case "browser_scroll": return "Scrolling";
+    case "browser_screenshot": return "Looking at the page";
+  }
+}
 /** Model lists are fetched again this often while the app is open (and at every start), so new and retired models show up by themselves. */
 const LIST_REFRESH_MS = 6 * 36e5;
 
@@ -141,12 +168,14 @@ export class AppStore {
   state: State = {
     ready: false, screen: "home", settings: DEFAULT_SETTINGS, providers: [], freeProviders: BUILTIN_PROVIDERS, items: [], running: false, queue: [], checking: [],
     status: "idle", deviceLowRam: false, deviceTotalRamMB: 0,
-    localModels: [], localStatus: "", nativeInstalled: [], nativeProgress: {},
+    localModels: [], localStatus: "", nativeInstalled: [], nativeProgress: {}, browserFullscreen: false,
   };
   private listeners = new Set<() => void>();
   private abort?: AbortController;
   private seq = 0;
   private unLocal?: () => void;
+  private unBrowser?: () => void;
+  private answerConfirm?: (yes: boolean) => void;
   readonly memory: Memory;
   readonly history: History;
   readonly projects: Projects;
@@ -207,7 +236,7 @@ export class AppStore {
   /** What the model is shown of this conversation: the recent finished messages of both sides. */
   private chatContext(): ChatMessage[] {
     return this.state.items
-      .filter((i): i is ChatItem & { text: string } => Boolean(i.text) && !i.failed)
+      .filter((i): i is ChatItem & { text: string } => Boolean(i.text) && !i.failed && !i.note)
       .slice(-CHAT_CONTEXT)
       .map((i) => ({ role: i.role === "user" ? "user" : "assistant", content: redactChat(i.text) }));
   }
@@ -238,6 +267,8 @@ export class AppStore {
     this.set({
       ready: true, settings, providers: p ? JSON.parse(p) : [], freeProviders, deviceLowRam: info.lowRam, deviceTotalRamMB: this.platform.kind === "android" ? info.totalMemMb : 0, items: thread,
     });
+    this.unBrowser?.();
+    this.unBrowser = this.platform.browser?.onPage((p) => this.set({ browser: { ...this.state.browser, url: p.url, title: p.title, loading: p.loading } }));
     await this.initNativeModels();
     void this.checkUntested();
     void this.syncLists();
@@ -506,8 +537,28 @@ export class AppStore {
         notes && `Notes the user asked you to remember:\n${notes}`,
         project?.instructions && `Project "${project.name}": ${project.instructions}`,
       ].filter(Boolean).join("\n\n");
-      const messages: ChatMessage[] = [{ role: "system", content: system }, ...history, { role: "user", content: redactChat(command) }];
-      const { value } = await this.router.run(messages, parseReply, { signal: abort.signal });
+      const browser = this.platform.browser?.supported ? this.platform.browser : undefined;
+      const messages: ChatMessage[] = [{ role: "system", content: browser ? `${system}\n\n${BROWSER_PROMPT}` : system }, ...history, { role: "user", content: redactChat(command) }];
+      let value: string;
+      if (!browser) value = (await this.router.run(messages, parseReply, { signal: abort.signal })).value;
+      else {
+        let card = false;
+        try {
+          value = await runBrowserAgent(messages, {
+            ask: async (m) => (await this.router.run(m, parseAgentStep, { signal: abort.signal })).value,
+            driver: browser,
+            signal: abort.signal,
+            confirm: (kind, label) => this.askConfirm(kind, label),
+            onStatus: (text) => this.push({ role: "agent", text, note: true }),
+            onTool: (call) => {
+              if (!card) { card = true; this.push({ role: "agent", card: true }); }
+              this.set({ browser: { ...(this.state.browser ?? { url: "", title: "", loading: true }), action: describeCall(call) } });
+            },
+          });
+        } finally {
+          this.set({ browser: this.state.browser && { ...this.state.browser, action: undefined }, confirm: undefined });
+        }
+      }
       this.push({ role: "agent", text: value });
       void this.history.log(runId, "run_end", "done", value);
     } finally {
@@ -515,9 +566,23 @@ export class AppStore {
     }
   }
 
+  /** Asks the user before a sensitive click. No answer in 60 s, STOP, or anything but an explicit yes means no. */
+  private askConfirm(kind: ConsentKind, label: string): Promise<boolean> {
+    this.answerConfirm?.(false);
+    return new Promise<boolean>((resolve) => {
+      const done = (yes: boolean) => { clearTimeout(timer); this.answerConfirm = undefined; this.set({ confirm: undefined }); resolve(yes); };
+      const timer = setTimeout(() => done(false), CONFIRM_MS);
+      this.answerConfirm = done;
+      this.set({ confirm: { kind, label } });
+    });
+  }
+  answerPending = (yes: boolean) => this.answerConfirm?.(yes);
+  setBrowserFullscreen = (on: boolean) => this.set({ browserFullscreen: on });
+
   /** STOP ends the running reply and drops everything still queued behind it. */
   stop = () => {
     this.set({ queue: [] });
+    this.answerConfirm?.(false);
     this.abort?.abort();
   };
   clearChat = () => this.set({ items: [] });

@@ -11,8 +11,8 @@ takes screenshots for you, and uses your connected apps through your own Composi
 
 Krish no longer controls other apps (no Accessibility Service). The agent works only inside its own browser.
 
-> **Status:** Phase 1 only (Accessibility removed, GeckoView plugin and bridge added). Compiled and unit-tested; **never run on a real phone.** The live browser card in chat,
-> the agent tool loop, Composio and subscriptions are not built yet. See [HANDOFF.md](HANDOFF.md) and [CHECKLIST.md](CHECKLIST.md).
+> **Status:** Phases 1-2 (Accessibility removed, GeckoView + bridge, agent loop and live browser card in chat). Compiled and unit-tested with fakes; **never run on a real phone.**
+> Composio and subscriptions are not built yet. See [HANDOFF.md](HANDOFF.md) and [CHECKLIST.md](CHECKLIST.md).
 
 ## Layout
 
@@ -28,7 +28,7 @@ Krish no longer controls other apps (no Accessibility Service). The agent works 
 
 - The agent browser is separate from your other apps and only loads `https` pages.
 - It never reads or fills password fields. Page text is treated as data, never as instructions, and phone numbers, cards, emails and codes are redacted before text goes to an AI.
-- Send, post, pay, delete and similar actions ask you first (`core/security`; wired to the browser in Phase 2).
+- Send, post, pay, delete and similar actions ask you first (`core/security`; every click is checked by its label first).
 - The activity log is on the phone only. No analytics, telemetry or ads.
 
 Details and honest gaps: [SECURITY.md](SECURITY.md) (still partly describes the old phone-control design; being rewritten with Phase 2).

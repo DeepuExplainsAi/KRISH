@@ -39,13 +39,22 @@ class GeckoAgentPlugin : Plugin() {
     @PluginMethod fun readDom(call: PluginCall) = run(call, "readDom", JSONObject())
     @PluginMethod fun getText(call: PluginCall) = run(call, "getText", JSONObject())
 
-    @PluginMethod fun click(call: PluginCall) {
+    private fun target(call: PluginCall): Any? {
         val t = call.data.opt("target")
-        val target: Any = when {
+        return when {
             t is String && t.isNotEmpty() -> t
             t is JSONObject && t.has("x") && t.has("y") -> JSONObject().put("x", t.getDouble("x")).put("y", t.getDouble("y"))
-            else -> return call.reject("target must be a selector or {x,y}")
+            else -> null
         }
+    }
+
+    @PluginMethod fun describe(call: PluginCall) {
+        val target = target(call) ?: return call.reject("target must be a selector or {x,y}")
+        GeckoAgent.command("describe", JSONObject().put("target", target)) { call.settle(it) { v -> JSObject().put("value", v?.toString() ?: "") } }
+    }
+
+    @PluginMethod fun click(call: PluginCall) {
+        val target = target(call) ?: return call.reject("target must be a selector or {x,y}")
         GeckoAgent.command("click", JSONObject().put("target", target)) { call.settle(it) { JSObject() } }
     }
 

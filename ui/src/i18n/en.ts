@@ -182,6 +182,22 @@ export const en = {
   tour2Body: "Payments, sending, posting and deleting need your OK. You can stop everything at any time.",
   tour3Title: "Choose how the AI connects",
   tour3Body: "Use your own API key, or sign in to a ChatGPT, Gemini or Claude account you already have.",
+  browserEnded: "Browser session ended.",
+  browserBlank: "Starting the browser…",
+  browserExpand: "Full screen",
+  browserShrink: "Exit full screen",
+  confirmTitle: "Allow this action?",
+  confirmYes: "Allow",
+  confirmNo: "Don't allow",
+  confirm_send: "The agent wants to send something.",
+  confirm_post: "The agent wants to post something.",
+  confirm_pay: "The agent wants to pay or buy.",
+  confirm_delete: "The agent wants to delete something.",
+  confirm_submit: "The agent wants to submit or confirm something.",
+  confirm_install: "The agent wants to install or download something.",
+  confirm_share: "The agent wants to share something.",
+  confirm_open_app: "The agent wants to open another app.",
+  confirm_unlabeled: "The agent wants to press an unlabeled button.",
 };
 export type Dict = typeof en;
 export type Key = keyof Dict;

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { BROWSER_TOOLS, BROWSER_TOOL_NAMES, parseBrowserCall, runBrowserTool, type BrowserDriver } from "../../src/browser";
 
 const driver = (): BrowserDriver => ({
-  open: vi.fn(async (url: string) => ({ url, title: "T" })), readDom: vi.fn(async () => "<p>x</p>"), getText: vi.fn(async () => "x"),
+  open: vi.fn(async (url: string) => ({ url, title: "T" })), readDom: vi.fn(async () => "<p>x</p>"), getText: vi.fn(async () => "x"), describe: vi.fn(async () => "Like"),
   click: vi.fn(async () => {}), type: vi.fn(async () => {}), scroll: vi.fn(async () => {}), screenshot: vi.fn(async () => "AAAA"),
 });
 

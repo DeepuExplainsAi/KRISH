@@ -8,13 +8,14 @@ Last updated 2026-12-11 (GeckoView pivot, Phase 1). Older rounds below are kept 
 | Area | How | Result |
 |---|---|---|
 | Browser tool schemas: 7 tools, strict, https-only `browser_open`, selector or {x,y} click, `runBrowserTool` never throws | `core/test/browser/browser.test.ts` | RUN, pass |
-| Accessibility Service, overlay, Mode A/B, relay and macros removed; UI and store compile without them | `npm run typecheck && npm run lint && npm test && npm run build:ui` | RUN, clean (217 core / 31 UI / 7 desktop) |
+| Accessibility Service, overlay, Mode A/B, relay and macros removed; UI and store compile without them | `npm run typecheck && npm run lint && npm test && npm run build:ui` | RUN, clean (225 core / 34 UI / 7 desktop) |
 | `GeckoUrlPolicy` (https only, no credentials, about:blank) | `GeckoUrlPolicyTest.kt` | NOT RUN (no JDK/SDK here; CI compiles Kotlin, check whether CI also runs unit tests) |
 | `GeckoAgent.kt`, `GeckoAgentPlugin.kt`, GeckoView dependency | method signatures checked against `javap` of geckoview 162 (build pins 149) | STATIC; Kotlin compile only in CI |
 | Everything below | | **NOT RUN on a phone** |
 
 **NOT RUN on a phone:** GeckoView startup, extension install (`ensureBuiltIn`), content-script port connect and reconnect after navigation, `readDom`/`click`/`type`/`scroll`, screenshot (`capturePixels`) while the view is hidden, overlay placement, login persistence across restarts (Google, Instagram, YouTube), memory with the UI WebView plus Gecko, APK size (about +90 MB), battery.
-**NOT BUILT:** live chat card, agent tool loop, Composio MCP, personal subscriptions (Phases 2-4 in HANDOFF).
+**Phase 2 (RUN with fakes):** agent loop (fencing, redaction, click gate, blocked hosts, step limit, abort) in `core/test/browser/agent.test.ts`; store flow status -> card -> reply and the confirm dialog in `ui/test/store.test.ts`. **NOT RUN:** card placement/clipping over the real GeckoView, fullscreen, scrolling the thread with a native view, screenshot of a hidden view, real model tool-call quality (JSON discipline of free models is unknown).
+**NOT BUILT:** Composio MCP, personal subscriptions (Phases 3-4 in HANDOFF).
 
 Removed with the pivot, so the "Verified, phone control" results below no longer apply: allowlist/blocklist engine tests for apps, `PhoneEngine`, Mode A/B, macros, Kotlin `PackagePolicy`/`ScreenChecks`/`PhoneSession` tests. `core/security` tests (actions, pacing, activity log, consent, screen redaction) still run.
 

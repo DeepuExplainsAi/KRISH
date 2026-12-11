@@ -273,3 +273,18 @@ button.danger { color: var(--err); }
 .tab-chip .n { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--field); font-size: 11px; }
 .tab-chip .txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tab-chip.on { background: var(--strong); color: var(--on-strong); border-color: transparent; }
+
+/* Live browser card (the native GeckoView is placed over .bslot; the pill sits below it) */
+.bcard { align-self: stretch; border: 1px solid var(--glass-line); border-radius: 18px; overflow: hidden; background: var(--surface); display: flex; flex-direction: column; }
+.bslot { height: min(46vh, 340px); background: var(--glass-solid); }
+.bpill { display: flex; align-items: center; gap: .55rem; padding: 0 .4rem 0 .8rem; font-size: .88rem; }
+.blabel { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bdot { width: 1.1rem; height: 1.1rem; border-radius: 50%; display: grid; place-items: center; font-size: .72rem; background: var(--ok, #2e9d5b); color: #fff; flex: none; }
+.bdot.busy { background: transparent; border: 2px solid var(--glass-line); border-top-color: var(--ink); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.bcard.full { position: fixed; inset: 0; z-index: 70; border-radius: 0; border: 0; background: var(--bg, #000); }
+.bcard.full .bslot { flex: 1; height: auto; }
+.bcard.ended { padding: .5rem .9rem; font-size: .85rem; }
+.msg.note { color: var(--mute); background: transparent; padding: .1rem .4rem; font-size: .9rem; }
+.confirm { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 1rem; background: rgba(0,0,0,.45); }
+.confirm .card { width: min(380px, 100%); padding: 1.1rem; margin: 0; background: var(--glass-solid); display: grid; gap: .6rem; }

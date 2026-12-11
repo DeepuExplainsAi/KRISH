@@ -7,6 +7,7 @@ interface Gecko {
   open(a: { url: string }): Promise<PageSnapshot>;
   readDom(): Promise<{ value: string }>;
   getText(): Promise<{ value: string }>;
+  describe(a: { target: ClickTarget }): Promise<{ value: string }>;
   click(a: { target: ClickTarget }): Promise<void>;
   type(a: { selector: string; text: string }): Promise<void>;
   scroll(a: { direction: string; amount: number }): Promise<void>;
@@ -98,6 +99,7 @@ export function createCapacitorPlatform(): Platform {
       open: (url) => G.open({ url }),
       readDom: async () => (await G.readDom()).value,
       getText: async () => (await G.getText()).value,
+      describe: async (target) => (await G.describe({ target })).value,
       click: (target) => G.click({ target }),
       type: (selector, text) => G.type({ selector, text }),
       scroll: (direction, amount) => G.scroll({ direction, amount }),
