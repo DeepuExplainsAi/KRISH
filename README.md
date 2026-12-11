@@ -6,13 +6,13 @@ takes screenshots for you, and uses your connected apps through your own Composi
 - **Own browser (GeckoView).** Persistent profile: sign in to Google, Instagram, YouTube and others once, like in a normal browser. A built-in WebExtension gives the agent
   `browser_open`, `browser_read_dom`, `browser_get_text`, `browser_click`, `browser_type`, `browser_scroll`, `browser_screenshot`.
 - **Composio MCP:** paste your personal Composio MCP URL (and key); pick which of your connected-app tools the agent may use. Stored in the Android Keystore. Sensitive tools still ask first.
-- **Providers & Subscriptions** *(planned)*: your own API keys today; sign in to your existing ChatGPT, Gemini or Claude account later and use it at no extra API cost.
+- **Providers & Subscriptions** your own API keys, or sign in to your existing ChatGPT, Claude or Gemini account on the phone and Krish types into that chat (selectors unverified, may break; may be against the service's terms).
 - Plain AI chat, Panels, Projects, Tasks and alarms, History and Settings. Secrets live in the Android Keystore.
 
 Krish no longer controls other apps (no Accessibility Service). The agent works only inside its own browser.
 
 > **Status:** Phases 1-3 (Accessibility removed, GeckoView + bridge, agent loop, live browser card, Composio MCP). Compiled and unit-tested with fakes; **never run on a real phone.**
-> Personal subscriptions are not built yet. See [HANDOFF.md](HANDOFF.md) and [CHECKLIST.md](CHECKLIST.md).
+> Personal subscriptions are built but untested on a device. See [HANDOFF.md](HANDOFF.md) and [CHECKLIST.md](CHECKLIST.md).
 
 ## Layout
 

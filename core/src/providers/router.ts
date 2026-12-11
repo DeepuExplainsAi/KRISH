@@ -250,7 +250,7 @@ export class ProviderRouter {
           if (e instanceof AbortedError) throw e;
           lastError = e instanceof ProviderError ? e : new ProviderError("network", "unexpected provider failure");
           // A keyless free service has one limit shared by every user of the app: that is not the user's own usage.
-          const reason = p.keyless && (lastError.kind === "rate_limit" || lastError.kind === "quota") ? "shared free limit is full right now (not your usage)" : friendlyReason(lastError.kind, lastError.status);
+          const reason = p.kind === "subscription" ? (lastError.kind === "auth" ? "sign in again" : lastError.message) : p.keyless && (lastError.kind === "rate_limit" || lastError.kind === "quota") ? "shared free limit is full right now (not your usage)" : friendlyReason(lastError.kind, lastError.status);
           attempts.push({ providerId: p.id, providerName: p.name, model, outcome: lastError.kind, detail: lastError.message, reason });
           if (lastError.kind === "too_large") {
             // The provider is fine, this request is too big for it: no cooldown, no red mark; a request this big is not sent to it again.

@@ -1,3 +1,4 @@
+import { subscriptionAdapter } from "./subscription";
 import { geminiAdapter } from "./gemini";
 import { localAdapter } from "./local";
 import { openaiCompatAdapter } from "./openaiCompat";
@@ -8,6 +9,7 @@ export const adapters: Record<ProviderKind, Adapter> = {
   gemini: geminiAdapter,
   "openai-compat": openaiCompatAdapter,
   "webgpu-local": localAdapter,
+  subscription: subscriptionAdapter,
 };
 
 export interface RefreshDeps {

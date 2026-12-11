@@ -12,7 +12,11 @@
   const isPassword = (el) => el instanceof HTMLInputElement && el.type === "password";
 
   const commands = {
-    getText: () => (document.body?.innerText ?? "").slice(0, MAX_TEXT),
+    // With a selector: the text of the LAST match (the newest chat reply), or "" while none exists yet.
+    getText: ({ selector } = {}) => {
+      const el = selector ? [...document.querySelectorAll(selector)].at(-1) : document.body;
+      return (el?.innerText ?? "").slice(0, MAX_TEXT);
+    },
     readDom: () => {
       const clone = document.documentElement.cloneNode(true);
       clone.querySelectorAll("script,style,svg,noscript,template,iframe").forEach((n) => n.remove());

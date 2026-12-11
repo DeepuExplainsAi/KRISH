@@ -46,12 +46,14 @@ export interface BrowserHost extends BrowserDriver {
   setBounds(r: { x: number; y: number; width: number; height: number; visible: boolean }): Promise<void>;
   close(): Promise<void>;
   onPage(cb: (p: PageSnapshot & { loading: boolean }) => void): () => void;
+  /** The same browser API on another isolated profile (own cookies and logins), e.g. a personal-subscription sign-in. */
+  forProfile(profile: string): BrowserHost;
 }
 
 export function unsupportedBrowser(): BrowserHost {
   const no = async (): Promise<never> => { throw new Error("The agent browser needs the Android app"); };
   return { supported: false, open: no, readDom: no, getText: no, describe: no, click: no, type: no, scroll: no, screenshot: no,
-    page: async () => undefined, setBounds: async () => {}, close: async () => {}, onPage: () => () => {} };
+    page: async () => undefined, setBounds: async () => {}, close: async () => {}, onPage: () => () => {}, forProfile: unsupportedBrowser };
 }
 
 export interface Platform {

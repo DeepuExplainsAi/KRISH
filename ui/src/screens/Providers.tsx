@@ -1,7 +1,8 @@
-import { DEFAULTS, searchModels, sortModels, type ProviderConfig } from "@krish/core";
+import { DEFAULTS, SUBSCRIPTION_SERVICES, searchModels, sortModels, type ProviderConfig } from "@krish/core";
 import { useMemo, useState } from "react";
 import { IconCheck, IconChevron, IconKey } from "../components/icons";
 import { useT } from "../i18n/useT";
+import { SignInView } from "../components/SignInView";
 import { useApp, useAppState } from "../state/useStore";
 
 type Preset = (typeof DEFAULTS.presets)[number];
@@ -130,6 +131,24 @@ function FreeAiCard() {
   );
 }
 
+/** A chat website the user already pays for: sign in once in Krish's own private browser profile, then it answers like any provider. */
+function SubscriptionCard({ id, name }: { id: string; name: string }) {
+  const app = useApp();
+  const { t } = useT();
+  const on = useAppState().subscriptions.includes(id);
+  return (
+    <div className="card pcard">
+      <div className="row between">
+        <span className="row"><span className="letter">{name[0]}</span><span className="stack"><strong>{name}</strong><span className="muted">{on ? t("subOn") : t("subOff")}</span></span></span>
+        <span className="row">
+          <button type="button" onClick={() => void app.subscriptionSignIn(id)}>{t(on ? "subSignInAgain" : "subSignIn")}</button>
+          {on && <label className="switch" title={t("enabled")}><input type="checkbox" checked onChange={() => void app.subscriptionSet(id, false)} aria-label={name} /><i /></label>}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 /** A catalog entry: tap to open, get a key on the provider's own page, paste it, done. The model list loads and is tested by itself. */
 function CatalogRow({ preset, added }: { preset: Preset; added: boolean }) {
   const app = useApp();
@@ -187,6 +206,7 @@ function CustomForm() {
 }
 
 export function Providers() {
+  const app = useApp();
   const s = useAppState();
   const { t } = useT();
   const names = new Set(s.providers.map((p) => p.name));
@@ -206,6 +226,13 @@ export function Providers() {
         {s.providers.map((p, i) => <ProviderCard key={p.id} p={p} index={i} rank={s.providers.slice(0, i).filter((x) => x.enabled).length} last={i === s.providers.length - 1} />)}
         <FreeAiCard />
       </div>
+
+      {app.platform.browser?.supported && <>
+        <h3>{t("subscriptions")}</h3>
+        <p className="muted">{t("subIntro")}</p>
+        <div className="grid wide">{SUBSCRIPTION_SERVICES.map((v) => <SubscriptionCard key={v.id} id={v.id} name={v.name} />)}</div>
+        <SignInView />
+      </>}
 
       <h3>{t("addKey")}</h3>
       <div className="grid wide">{free.map((p) => <CatalogRow key={p.name} preset={p} added={names.has(p.name)} />)}</div>

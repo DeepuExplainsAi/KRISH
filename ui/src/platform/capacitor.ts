@@ -3,19 +3,21 @@ import type { ClickTarget, KeyStore, KVStore, PageSnapshot } from "@krish/core";
 import type { BrowserHost, DeviceInfo, Platform, LocalDeviceInfo, LocalProgress } from "./types";
 
 type Listener = { remove(): Promise<void> };
+/** Every call may carry `profile`; without it the agent's own browser answers. */
+type P = { profile?: string };
 interface Gecko {
-  open(a: { url: string }): Promise<PageSnapshot>;
-  readDom(): Promise<{ value: string }>;
-  getText(): Promise<{ value: string }>;
-  describe(a: { target: ClickTarget }): Promise<{ value: string }>;
-  click(a: { target: ClickTarget }): Promise<void>;
-  type(a: { selector: string; text: string }): Promise<void>;
-  scroll(a: { direction: string; amount: number }): Promise<void>;
-  screenshot(): Promise<{ base64: string }>;
-  page(): Promise<Partial<PageSnapshot>>;
-  setBounds(a: { x: number; y: number; width: number; height: number; visible: boolean }): Promise<void>;
-  close(): Promise<void>;
-  addListener(event: "page", cb: (e: PageSnapshot & { loading: boolean }) => void): Promise<Listener>;
+  open(a: { url: string; profile?: string }): Promise<PageSnapshot>;
+  readDom(a: P): Promise<{ value: string }>;
+  getText(a: P & { selector?: string }): Promise<{ value: string }>;
+  describe(a: P & { target: ClickTarget }): Promise<{ value: string }>;
+  click(a: P & { target: ClickTarget }): Promise<void>;
+  type(a: P & { selector: string; text: string }): Promise<void>;
+  scroll(a: P & { direction: string; amount: number }): Promise<void>;
+  screenshot(a: P): Promise<{ base64: string }>;
+  page(a: P): Promise<Partial<PageSnapshot>>;
+  setBounds(a: P & { x: number; y: number; width: number; height: number; visible: boolean }): Promise<void>;
+  close(a: P): Promise<void>;
+  addListener(event: "page", cb: (e: PageSnapshot & { loading: boolean; profile: string }) => void): Promise<Listener>;
 }
 interface Local {
   deviceInfo(): Promise<LocalDeviceInfo>;
@@ -94,21 +96,7 @@ export function createCapacitorPlatform(): Platform {
       stop: () => Inference.stop(), unload: () => Inference.unload(),
       onProgress: (cb) => { const h = Local.addListener("progress", cb); return () => void h.then((listener) => listener.remove()); },
     },
-    browser: {
-      supported: true,
-      open: (url) => G.open({ url }),
-      readDom: async () => (await G.readDom()).value,
-      getText: async () => (await G.getText()).value,
-      describe: async (target) => (await G.describe({ target })).value,
-      click: (target) => G.click({ target }),
-      type: (selector, text) => G.type({ selector, text }),
-      scroll: (direction, amount) => G.scroll({ direction, amount }),
-      screenshot: async () => (await G.screenshot()).base64,
-      page: async () => { const p = await G.page(); return p.url ? { url: p.url, title: p.title ?? "" } : undefined; },
-      setBounds: (r) => G.setBounds(r),
-      close: () => G.close(),
-      onPage: (cb) => { const h = G.addListener("page", cb); return () => void h.then((l) => l.remove()); },
-    } satisfies BrowserHost,
+    browser: browserHost(G),
     files: {
       pick: async () => {
         const r = await F.pickFile();
@@ -125,5 +113,26 @@ export function createCapacitorPlatform(): Platform {
       cancelDue: (id) => Sys.cancelDue({ id }),
       keepAlive: (on) => Sys.keepAlive({ on }),
     },
+  };
+}
+
+/** `profile` undefined = the agent's browser. Page events are only forwarded for that profile. */
+function browserHost(G: Gecko, profile?: string): BrowserHost {
+  const p = { profile };
+  return {
+    supported: true,
+    open: (url) => G.open({ url, ...p }),
+    readDom: async () => (await G.readDom(p)).value,
+    getText: async (selector) => (await G.getText({ ...p, selector })).value,
+    describe: async (target) => (await G.describe({ target, ...p })).value,
+    click: (target) => G.click({ target, ...p }),
+    type: (selector, text) => G.type({ selector, text, ...p }),
+    scroll: (direction, amount) => G.scroll({ direction, amount, ...p }),
+    screenshot: async () => (await G.screenshot(p)).base64,
+    page: async () => { const r = await G.page(p); return r.url ? { url: r.url, title: r.title ?? "" } : undefined; },
+    setBounds: (r) => G.setBounds({ ...r, ...p }),
+    close: () => G.close(p),
+    onPage: (cb) => { const h = G.addListener("page", (e) => { if (e.profile === (profile ?? "krish-browser")) cb(e); }); return () => void h.then((l) => l.remove()); },
+    forProfile: (name) => browserHost(G, name),
   };
 }

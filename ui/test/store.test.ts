@@ -463,3 +463,27 @@ describe("free services and live model lists", () => {
   });
 });
 
+
+describe("personal subscriptions", () => {
+  it("sign-in opens the service in its own profile, Done saves it as on and closes the session", async () => {
+    const { store, platform } = setup([]);
+    const log: string[] = [];
+    const mk = (profile: string) => ({ ...unsupportedBrowser(), supported: true,
+      open: async (url: string) => { log.push(`${profile} open ${url}`); return { url, title: "" }; },
+      close: async () => { log.push(`${profile} close`); }, forProfile: mk });
+    platform.browser = mk("agent") as never;
+    await store.subscriptionSignIn("chatgpt");
+    expect(store.getState().signIn).toBe("chatgpt");
+    await store.subscriptionSignInDone();
+    expect(log).toEqual(["sub-chatgpt open https://chatgpt.com/", "sub-chatgpt close"]);
+    expect(store.getState().signIn).toBeUndefined();
+    expect(store.getState().subscriptions).toEqual(["chatgpt"]);
+    expect(await platform.kv.get("subscriptions")).toBe('["chatgpt"]');
+  });
+  it("turning a subscription off removes it", async () => {
+    const { store } = setup([]);
+    await store.subscriptionSet("claude", true);
+    await store.subscriptionSet("claude", false);
+    expect(store.getState().subscriptions).toEqual([]);
+  });
+});

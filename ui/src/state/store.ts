@@ -3,6 +3,7 @@ import {
   Scheduler, nextRun, nextBriefAt, briefCommand, AbortedError,
   type BriefSettings, type ChatMessage, type ProviderConfig, setLocalEngine, type ModelInfo,
   BUILTIN_PROVIDERS, rankModels, LOCAL_MODEL_CATALOG, recommendedLocalModel,
+  SUBSCRIPTION_SERVICES, subscriptionProvider, subscriptionProfile, setSubscriptionBrowser,
   runBrowserAgent, parseAgentStep, agentPrompt, McpIntegration, type BrowserCall, type ConsentKind,
 } from "@krish/core";
 import type { Platform } from "../platform";
@@ -127,6 +128,10 @@ export interface State {
   browserFullscreen: boolean;
   /** Bumped whenever the Composio tool list or switches change, so screens re-render. */
   mcpRev: number;
+  /** Ids of the subscription chats (SUBSCRIPTION_SERVICES) the user turned on. */
+  subscriptions: string[];
+  /** Service whose sign-in page is open full screen for the user. */
+  signIn?: string;
   confirm?: PendingConfirm;
 }
 
@@ -145,6 +150,7 @@ export const WIDE = 900;
 
 const SETTINGS_KEY = "settings";
 const PROVIDERS_KEY = "providers";
+const SUBSCRIPTIONS_KEY = "subscriptions";
 const FREE_KEY = "freeProviders";
 const THREAD_KEY = "thread";
 /** Chat messages kept on the device and the number of recent ones the agent is shown. */
@@ -170,7 +176,7 @@ export class AppStore {
   state: State = {
     ready: false, screen: "home", settings: DEFAULT_SETTINGS, providers: [], freeProviders: BUILTIN_PROVIDERS, items: [], running: false, queue: [], checking: [],
     status: "idle", deviceLowRam: false, deviceTotalRamMB: 0,
-    localModels: [], localStatus: "", nativeInstalled: [], nativeProgress: {}, browserFullscreen: false, mcpRev: 0,
+    localModels: [], localStatus: "", nativeInstalled: [], nativeProgress: {}, browserFullscreen: false, mcpRev: 0, subscriptions: [],
   };
   private listeners = new Set<() => void>();
   private abort?: AbortController;
@@ -193,6 +199,8 @@ export class AppStore {
     this.panels = new Panels(platform.kv);
     this.scheduler = new Scheduler(platform.kv);
     this.mcp = new McpIntegration(platform.keys, platform.kv, platform.fetch);
+    const browser = platform.browser;
+    setSubscriptionBrowser(browser?.supported ? (profile) => browser.forProfile(profile) : undefined);
     this.router = new ProviderRouter({
       keys: platform.keys, kv: platform.kv, fetch: platform.fetch,
       providers: () => this.routerProviders(), sleep: opts.sleep,
@@ -210,7 +218,9 @@ export class AppStore {
   /** The native model takes priority; online providers are opt-in backup while it is installed. */
   private routerProviders(): ProviderConfig[] {
     const { localModel, localModelConsent, localModelId, nativeSelectedModel } = this.state.settings;
-    const all = this.onlineAllowed() ? [...this.state.providers, ...(this.state.settings.freeFallback ? this.state.freeProviders : [])] : [];
+    // Personal subscriptions come first: they are already paid for.
+    const subs = SUBSCRIPTION_SERVICES.filter((s) => this.state.subscriptions.includes(s.id)).map(subscriptionProvider);
+    const all = this.onlineAllowed() ? [...subs, ...this.state.providers, ...(this.state.settings.freeFallback ? this.state.freeProviders : [])] : [];
     if (this.nativeActive()) return [{ id: "native-local", name: "On-device", kind: "webgpu-local", baseUrl: "local:", enabled: true, defaultModel: nativeSelectedModel }, ...all];
     if (!localModel || !localModelConsent || !localModelId || !webgpuAvailable()) return all;
     return [{ id: "local", name: "On-device", kind: "webgpu-local", baseUrl: "local:", enabled: true, defaultModel: localModelId }, ...all];
@@ -256,8 +266,8 @@ export class AppStore {
   }
 
   async init() {
-    const [s, p, f, info] = await Promise.all([
-      this.platform.kv.get(SETTINGS_KEY), this.platform.kv.get(PROVIDERS_KEY), this.platform.kv.get(FREE_KEY), this.platform.system.deviceInfo(),
+    const [s, p, f, info, subs] = await Promise.all([
+      this.platform.kv.get(SETTINGS_KEY), this.platform.kv.get(PROVIDERS_KEY), this.platform.kv.get(FREE_KEY), this.platform.system.deviceInfo(), this.platform.kv.get(SUBSCRIPTIONS_KEY),
     ]);
     // First run on a low-RAM device starts in Lite mode; once the user has saved settings their choice wins.
     const settings = { ...DEFAULT_SETTINGS, liteMode: info.lowRam, ...(s ? migrateSettings(JSON.parse(s)) : {}) } as Settings;
@@ -270,7 +280,7 @@ export class AppStore {
     const thread = await this.platform.kv.get(THREAD_KEY).then((t) => (t ? (JSON.parse(t) as ChatItem[]) : [])).catch(() => []);
     this.seq = thread.reduce((m, i) => Math.max(m, i.id), this.seq);
     this.set({
-      ready: true, settings, providers: p ? JSON.parse(p) : [], freeProviders, deviceLowRam: info.lowRam, deviceTotalRamMB: this.platform.kind === "android" ? info.totalMemMb : 0, items: thread,
+      ready: true, settings, providers: p ? JSON.parse(p) : [], subscriptions: subs ? JSON.parse(subs) : [], freeProviders, deviceLowRam: info.lowRam, deviceTotalRamMB: this.platform.kind === "android" ? info.totalMemMb : 0, items: thread,
     });
     this.unBrowser?.();
     this.unBrowser = this.platform.browser?.onPage((p) => this.set({ browser: { ...this.state.browser, url: p.url, title: p.title, loading: p.loading } }));
@@ -590,6 +600,25 @@ export class AppStore {
   async mcpSync() { const n = await this.mcp.sync(); this.set({ mcpRev: this.state.mcpRev + 1 }); return n; }
   async mcpDisconnect() { await this.mcp.disconnect(); this.set({ mcpRev: this.state.mcpRev + 1 }); }
   async mcpToggle(name: string, on: boolean) { await this.mcp.setEnabled(name, on); this.set({ mcpRev: this.state.mcpRev + 1 }); }
+  async subscriptionSet(id: string, on: boolean) {
+    const subscriptions = on ? [...new Set([...this.state.subscriptions, id])] : this.state.subscriptions.filter((x) => x !== id);
+    this.set({ subscriptions });
+    await this.platform.kv.set(SUBSCRIPTIONS_KEY, JSON.stringify(subscriptions));
+  }
+  /** Opens the service's own page in its isolated profile, full screen, so the user signs in by hand. Krish never sees the password. */
+  async subscriptionSignIn(id: string) {
+    const svc = SUBSCRIPTION_SERVICES.find((s) => s.id === id);
+    const host = this.platform.browser;
+    if (!svc || !host?.supported) return this.notify("Personal subscriptions need the Android app");
+    this.set({ signIn: id });
+    await host.forProfile(subscriptionProfile(id)).open(svc.url).catch((e) => this.notify(e instanceof Error ? e.message : "could not open the page"));
+  }
+  /** Ends sign-in. Closing the session keeps the login: cookies live in the profile's storage. */
+  async subscriptionSignInDone() {
+    const id = this.state.signIn;
+    this.set({ signIn: undefined });
+    if (id) { await this.platform.browser?.forProfile(subscriptionProfile(id)).close().catch(() => undefined); await this.subscriptionSet(id, true); }
+  }
   answerPending = (yes: boolean) => this.answerConfirm?.(yes);
   setBrowserFullscreen = (on: boolean) => this.set({ browserFullscreen: on });
 

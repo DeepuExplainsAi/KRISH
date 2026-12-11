@@ -36,7 +36,8 @@ export interface PageSnapshot { url: string; title: string }
 export interface BrowserDriver {
   open(url: string): Promise<PageSnapshot>;
   readDom(): Promise<string>;
-  getText(): Promise<string>;
+  /** Page text; with a selector, the text of the last element that matches it. */
+  getText(selector?: string): Promise<string>;
   /** Visible label of what a click would hit (text, aria-label, value), so the safety gate can judge it before the click. */
   describe(target: ClickTarget): Promise<string>;
   click(target: ClickTarget): Promise<void>;

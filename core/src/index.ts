@@ -9,6 +9,7 @@ export * from "./providers/builtin";
 export * from "./memory/stores";
 export * from "./memory/schedule";
 export * from "./providers/local";
+export * from "./providers/subscription";
 
 export * from "./local/catalog";
 export * from "./security";
