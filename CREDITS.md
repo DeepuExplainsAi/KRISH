@@ -35,7 +35,7 @@ GPL/LGPL source offer: `SOURCE-OFFER.md`.
 - Qwen team: Qwen3.5 model weights, Apache 2.0, https://huggingface.co/Qwen .
 - Unsloth: GGUF quantizations, repositories and model cards linked by `core/src/local/catalog.ts`; model cards list Apache 2.0. We include metadata only, not weights.
 
-- Mozilla GeckoView 162.0.20261204170453, MPL-2.0: https://geckoview.dev (agent browser; source: https://hg.mozilla.org/releases/mozilla-release).
+- Mozilla GeckoView 149.0.20260403140140, MPL-2.0: https://geckoview.dev (agent browser; source: https://hg.mozilla.org/releases/mozilla-release).
 - Square OkHttp 4.12.0, Apache 2.0: https://github.com/square/okhttp (Android model download client).
 
 - ggml authors: llama.cpp b12001, MIT, https://github.com/ggml-org/llama.cpp ; license at `LICENSES/llama.cpp-MIT.txt`. Native build source is pinned and fetched at build time; no model is bundled.
