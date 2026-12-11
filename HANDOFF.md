@@ -3,7 +3,38 @@
 Project: KRISH, source-only personal agent (Android + desktop). Spec: `docs/SPEC.md`.
 Rule: update this file at the end of every work session (status table + "Next"). Layout backup and restore: `LAYOUT-RESTORE.md`.
 
-## PHONE-CONTROL PIVOT (started 2026-11-04) — READ THIS FIRST
+## GECKOVIEW + COMPOSIO + SUBSCRIPTIONS PIVOT (started 2026-12-11) — READ THIS FIRST
+
+Owner brief: KRISH becomes a 100% on-device, zero-server, Hark-style AI **browser and tool agent**. No Accessibility Service, no control of other apps.
+**This supersedes the phone-control pivot below** (kept only as history; everything about Accessibility, allowlists of other apps, the safety overlay, Mode A, Mode B, the relay and macros is gone).
+
+Kept: `ui/` (Chat, Projects, Panels, Tasks/Alarms, History, Settings, API Keys), `core/memory`, `core/privacy`, `core/security` (confirmation gates, pacing, activity log, consent), Android Keystore secrets, local models.
+
+| Phase | Part | Status |
+|---|---|---|
+| 1a | Remove Accessibility Service, `SafetyOverlay`, `KrishPhone` plugin, `PackagePolicy`, `ScreenChecks`, `PhoneSession`, `core/src/phone/*` (engine, MCP server, relay client/hub, Mode A chat driver, macros, replay), `relay/`, `phone-control/`, Phone screen, macros UI; manifest/strings cleaned (no `BIND_ACCESSIBILITY_SERVICE`, no launcher `<queries>`) | DONE (JS tests green; Kotlin not compiled locally) |
+| 1b | GeckoView 162 (`geckoview-arm64-v8a`, repo `maven.mozilla.org`, pinned in `variables.gradle`) + `GeckoAgent.kt` (runtime, persistent session in container `krish-browser`, https-only `GeckoUrlPolicy`) + `GeckoAgentPlugin.kt` (Capacitor `GeckoAgent`) + built-in WebExtension `android/app/src/main/assets/extension/` (content script over native messaging) | DONE, compile only via CI. **NOT RUN on a phone.** |
+| 1c | `core/src/browser`: strict zod schemas for `browser_open/read_dom/get_text/click/type/scroll/screenshot`, `BrowserDriver`, `runBrowserTool` (never throws); `BrowserHost` in `ui/src/platform` (capacitor impl; web/desktop = unsupported) | DONE, 4 tests |
+| 2 | Hark-style live browser card in Chat: status line, in-thread card (`GeckoAgent.setBounds` places the native view over it), bottom pill (page title/action), fullscreen button, reply below. Agent tool loop wiring `runBrowserTool` into the provider router; browser actions through `core/security` confirmation gates (sensitive: pay/post/delete/send); redact page text via `core/privacy` before any model | TODO |
+| 3 | Composio MCP client in `core/` (URL/API key in Keystore), Integrations tab (sync, enable/disable tools), merge with browser tools | TODO |
+| 4 | Personal Subscriptions provider: isolated persistent GeckoView session per service (own `contextId`), prompt routed through the extension bridge, fallback to API keys; rename API Keys screen to "Providers & Subscriptions" | TODO |
+
+Architecture notes (Phase 1):
+- Agent -> `BrowserHost` (UI platform) -> Capacitor `GeckoAgent` -> `GeckoAgent` object (main thread) -> `ext port` -> `content.js` in the page. The content script reconnects after every navigation; `GeckoAgent.command` waits up to 10 s for the new port. Pending commands fail with "page changed" on disconnect.
+- The native view is an overlay added to `android.R.id.content`; `setBounds` takes CSS px relative to the Capacitor WebView and offsets them. Hidden (`INVISIBLE`) until bounds are set.
+- `content.js` strips scripts/styles/inline handlers and password `value`s from `readDom`, and refuses to type into `input[type=password]`. Only `https://*/*` pages get the content script.
+- Page text is untrusted data for the model. Phase 2 must fence and redact it (`core/privacy`) like the old screen text.
+- `core/security` still contains the phone-era `screen.ts`, `packages.ts`, `PhoneAction` schema (used by the local model grammar and tests). Adapt or prune in Phase 2 when the browser gate replaces them; do not delete before the router no longer imports them.
+- Not done on purpose: GeckoView lifecycle (activity stop/start), multiple tabs, downloads, permission prompts (camera/mic/location are not delegated, so denied), popups (`onNewSession` unimplemented, blocked).
+- APK grows by roughly 90 MB (GeckoView arm64 AAR is 94 MB). arm64 only, same as the llama library.
+
+Verify before continuing: `npm run typecheck && npm run lint && npm test` (217 core / 31 ui / 7 desktop at the time of writing), then push and read the `android-compile` CI job. Likely CI trouble spots: AndroidX versions pulled in by GeckoView (core 1.19.1 vs the app's 1.17.0), Kotlin override signatures in `GeckoAgent.kt`.
+
+First phone test to run: open `https://example.com` via `browser_open`, `browser_get_text`, `browser_screenshot`; sign in to Google in the session, kill the app, reopen and check the login persisted.
+
+---
+
+## (HISTORY, SUPERSEDED) PHONE-CONTROL PIVOT (started 2026-11-04)
 
 Owner's brief (Hinglish, summarised): turn KRISH into the **Android phone-control agent** described in `docs/PHONE-CONTROL-SPEC.md`
 (security layers FIRST, then Mode A = drive the ChatGPT/Gemini app, Mode B = MCP over a Cloudflare relay, shared engine

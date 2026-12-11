@@ -4,7 +4,7 @@ import android.os.Bundle
 import android.webkit.WebView
 import com.getcapacitor.BridgeActivity
 
-/** Hosts the app UI (local assets only). There is no agent browser: the agent works in the real apps through the Accessibility Service. */
+/** Hosts the app UI (local assets only). The agent's own browser is GeckoView, driven by [GeckoAgentPlugin]. */
 class MainActivity : BridgeActivity() {
     override fun onStart() { super.onStart(); KrishInferencePlugin.foreground() }
     override fun onStop() { KrishInferencePlugin.background(); super.onStop() }
@@ -15,10 +15,10 @@ class MainActivity : BridgeActivity() {
         registerPlugin(KrishSystemPlugin::class.java)
         registerPlugin(KrishLocalPlugin::class.java)
         registerPlugin(KrishInferencePlugin::class.java)
-        registerPlugin(KrishPhonePlugin::class.java)
+        registerPlugin(GeckoAgentPlugin::class.java)
         linuxPlugins().forEach { registerPlugin(it) }
         super.onCreate(savedInstanceState)
-        // The task engine runs in this page; it must keep running while the controlled app is in front.
+        // The agent loop runs in this page; keep it running while the app is in the background.
         bridge.webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
     }
 }

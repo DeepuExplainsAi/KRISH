@@ -20,8 +20,6 @@ export function Home() {
           <button className="primary" onClick={() => app.go("providers")}>{t("addProvider")}</button>
         </div>
       )}
-      <p className="muted">{t("homePhoneNote")}</p>
-      <button className="primary" onClick={() => app.go("phone")}>{t("phone")}</button>
       <h3>{t("memory")}</h3>
       <form className="row" onSubmit={(e) => { e.preventDefault(); void app.memory.add(fact).then(() => app.memory.list().then(setFacts)); setFact(""); }}>
         <input value={fact} onChange={(e) => setFact(e.target.value)} placeholder={t("memoryPlaceholder")} />

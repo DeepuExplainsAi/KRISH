@@ -12,4 +12,4 @@ export * from "./providers/local";
 
 export * from "./local/catalog";
 export * from "./security";
-export * from "./phone";
+export * from "./browser";

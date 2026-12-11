@@ -1,4 +1,4 @@
-import type { DeviceScreen, FetchLike, KeyStore, KVStore, PhoneAction, SelectedFile } from "@krish/core";
+import type { BrowserDriver, FetchLike, KeyStore, KVStore, PageSnapshot, SelectedFile } from "@krish/core";
 
 export interface DeviceInfo {
   lowRam: boolean;
@@ -37,39 +37,21 @@ export function unsupportedLocalModel(): LocalModelHost {
     resume: unsupported, cancel: unsupported, delete: unsupported, onProgress: () => () => {}, loadModel: unsupported, complete: unsupported, stop: unsupported, unload: unsupported };
 }
 
-export interface PhoneStatus {
-  state: "idle" | "running" | "paused";
-  reason?: string | null;
-  taskId?: string | null;
-  /** The Accessibility Service is switched on in Android settings and connected. */
-  accessibility: boolean;
-  allowlist: string[];
-}
-export interface LaunchableApp { pkg: string; label: string; blocked: boolean; group?: string | null }
-
-/** Phone control (Android only). Every method that touches another app is re-checked natively against the allowlist and hard blocklist. */
-export interface PhoneHost {
+/** The local GeckoView browser (Android only). Same shape as core's `BrowserDriver`, plus view control for the live chat card. */
+export interface BrowserHost extends BrowserDriver {
   supported: boolean;
-  status(): Promise<PhoneStatus>;
-  launchableApps(): Promise<LaunchableApp[]>;
-  setAllowlist(packages: string[]): Promise<{ allowlist: string[]; rejected: string[] }>;
-  start(taskId: string): Promise<void>;
-  resume(): Promise<void>;
-  stop(reason?: string): Promise<void>;
-  pause(reason: string): Promise<void>;
-  readScreen(screenshot: boolean): Promise<DeviceScreen>;
-  perform(action: PhoneAction): Promise<{ ok: boolean; error?: string }>;
-  openApp(pkg: string): Promise<void>;
-  confirm(title: string, detail: string): Promise<boolean>;
-  openAccessibilitySettings(): Promise<void>;
-  openBatterySettings(): Promise<void>;
-  onState(cb: (s: Pick<PhoneStatus, "state" | "reason" | "taskId">) => void): () => void;
+  /** Current page, or undefined when no session is open. */
+  page(): Promise<PageSnapshot | undefined>;
+  /** Places the native GeckoView over the given viewport rectangle (CSS px); `visible:false` hides it. */
+  setBounds(r: { x: number; y: number; width: number; height: number; visible: boolean }): Promise<void>;
+  close(): Promise<void>;
+  onPage(cb: (p: PageSnapshot & { loading: boolean }) => void): () => void;
 }
 
-export function unsupportedPhone(): PhoneHost {
-  const no = async (): Promise<never> => { throw new Error("Phone control needs the Android app"); };
-  return { supported: false, status: async () => ({ state: "idle", accessibility: false, allowlist: [] }), launchableApps: async () => [], setAllowlist: no, start: no,
-    resume: no, stop: async () => {}, pause: async () => {}, readScreen: no, perform: no, openApp: no, confirm: async () => false, openAccessibilitySettings: no, openBatterySettings: no, onState: () => () => {} };
+export function unsupportedBrowser(): BrowserHost {
+  const no = async (): Promise<never> => { throw new Error("The agent browser needs the Android app"); };
+  return { supported: false, open: no, readDom: no, getText: no, click: no, type: no, scroll: no, screenshot: no,
+    page: async () => undefined, setBounds: async () => {}, close: async () => {}, onPage: () => () => {} };
 }
 
 export interface Platform {
@@ -81,7 +63,7 @@ export interface Platform {
   fetch: FetchLike;
   local: LocalModelHost;
   /** Absent on web and desktop. */
-  phone?: PhoneHost;
+  browser?: BrowserHost;
   files: {
     pick(): Promise<SelectedFile | undefined>;
     read(token: string, maxBytes?: number): Promise<Uint8Array>;

@@ -1,23 +1,22 @@
 # Checklist: what was verified, and what was not
 
 Legend: **RUN** = executed in the build environment with the result observed. **STATIC** = checked by reading output/config. **NOT RUN** = never executed; may be wrong.
-Last updated 2026-11-05 (phone-control pivot, parts 1-13). Older rounds below are kept as history; anything about the removed in-app browser, vault or web agent no longer applies.
+Last updated 2026-12-11 (GeckoView pivot, Phase 1). Older rounds below are kept as history; anything about phone control, the old in-app browser, vault or web agent no longer applies.
 
-## Verified (RUN), phone control
+## GeckoView pivot, Phase 1 (2026-12-11)
 
 | Area | How | Result |
 |---|---|---|
-| Allowlist + hard blocklist, fail-closed (empty / unknown package refused) | `npm test -w core` (`packages.test.ts`) | pass |
-| Screen gate: package, FLAG_SECURE, blank screenshot, blocked site, password / secret-hint fields, OTP / PIN / CVV / password / login / sign in, "pay" approvable, redaction | `screen.test.ts` | pass |
-| Action schema (strict, unknown fields rejected), task plan, confirmation kinds (send, post, pay, delete, submit, install, share, new app, unlabeled), step limit | `actions.test.ts` | pass |
-| Pacing (social caps and delays, reads not counted), activity log (redacted, capped, delete, clear), consent versioning | `pacing.test.ts`, `activity-log.test.ts`, `consent.test.ts` | pass |
-| `PhoneEngine`: single path, denied popup, stop / pause states, re-check after popup, refused screens return no text | `engine.test.ts` | pass |
-| Mode B: MCP handler, relay client and hub, token handling, one mode at a time | `mcp.test.ts`, `relay.test.ts`, `service.test.ts` | pass |
-| Mode A: nonce marker, first valid action after the last marker, chat app must be in the plan | `chat-driver.test.ts` | pass |
-| Macros: recording by label (never node ids), replay without an AI through the engine (popups still asked, denied popup stops), element missing = retryable failure and no tap, login screen / foreign app stops, removed app refuses, retry then report, `PhoneService.runMacro` | `macro.test.ts`, `service.test.ts` (301 core tests) | pass |
-| UI with a fake platform (35 tests), desktop helpers (7), strict TypeScript, ESLint, UI production build | `npm run typecheck && npm run lint && npm test && npm run build:ui` | clean |
-| Kotlin compiles for both flavors in CI | GitHub Actions `check` | see HANDOFF for the latest run |
-| No in-app browser left | `grep -rIl -i webview` finds only Capacitor's host (`MainActivity.kt`, `activity_main.xml`), comments and proguard text | STATIC |
+| Browser tool schemas: 7 tools, strict, https-only `browser_open`, selector or {x,y} click, `runBrowserTool` never throws | `core/test/browser/browser.test.ts` | RUN, pass |
+| Accessibility Service, overlay, Mode A/B, relay and macros removed; UI and store compile without them | `npm run typecheck && npm run lint && npm test && npm run build:ui` | RUN, clean (217 core / 31 UI / 7 desktop) |
+| `GeckoUrlPolicy` (https only, no credentials, about:blank) | `GeckoUrlPolicyTest.kt` | NOT RUN (no JDK/SDK here; CI compiles Kotlin, check whether CI also runs unit tests) |
+| `GeckoAgent.kt`, `GeckoAgentPlugin.kt`, GeckoView dependency | method signatures checked against `javap` of geckoview 162 | STATIC; Kotlin compile only in CI |
+| Everything below | | **NOT RUN on a phone** |
+
+**NOT RUN on a phone:** GeckoView startup, extension install (`ensureBuiltIn`), content-script port connect and reconnect after navigation, `readDom`/`click`/`type`/`scroll`, screenshot (`capturePixels`) while the view is hidden, overlay placement, login persistence across restarts (Google, Instagram, YouTube), memory with the UI WebView plus Gecko, APK size (about +90 MB), battery.
+**NOT BUILT:** live chat card, agent tool loop, Composio MCP, personal subscriptions (Phases 2-4 in HANDOFF).
+
+Removed with the pivot, so the "Verified, phone control" results below no longer apply: allowlist/blocklist engine tests for apps, `PhoneEngine`, Mode A/B, macros, Kotlin `PackagePolicy`/`ScreenChecks`/`PhoneSession` tests. `core/security` tests (actions, pacing, activity log, consent, screen redaction) still run.
 
 ## Round 17: local-first integration (2026-10-30)
 

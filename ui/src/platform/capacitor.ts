@@ -1,23 +1,20 @@
 import { registerPlugin } from "@capacitor/core";
-import type { DeviceScreen, KeyStore, KVStore, PhoneAction } from "@krish/core";
-import type { DeviceInfo, LaunchableApp, PhoneHost, PhoneStatus, Platform, LocalDeviceInfo, LocalProgress } from "./types";
+import type { ClickTarget, KeyStore, KVStore, PageSnapshot } from "@krish/core";
+import type { BrowserHost, DeviceInfo, Platform, LocalDeviceInfo, LocalProgress } from "./types";
 
 type Listener = { remove(): Promise<void> };
-interface Phone {
-  status(): Promise<PhoneStatus>;
-  launchableApps(): Promise<{ apps: LaunchableApp[] }>;
-  setAllowlist(a: { packages: string[] }): Promise<{ allowlist: string[]; rejected: string[] }>;
-  start(a: { taskId: string }): Promise<unknown>;
-  resume(): Promise<unknown>;
-  stop(a: { reason?: string }): Promise<unknown>;
-  pause(a: { reason: string }): Promise<unknown>;
-  readScreen(a: { screenshot: boolean }): Promise<DeviceScreen>;
-  perform(a: PhoneAction): Promise<{ ok: boolean; error?: string }>;
-  openApp(a: { package: string }): Promise<void>;
-  confirm(a: { title: string; detail: string }): Promise<{ allowed: boolean }>;
-  openAccessibilitySettings(): Promise<void>;
-  openBatterySettings(): Promise<void>;
-  addListener(event: "phoneState", cb: (e: Pick<PhoneStatus, "state" | "reason" | "taskId">) => void): Promise<Listener>;
+interface Gecko {
+  open(a: { url: string }): Promise<PageSnapshot>;
+  readDom(): Promise<{ value: string }>;
+  getText(): Promise<{ value: string }>;
+  click(a: { target: ClickTarget }): Promise<void>;
+  type(a: { selector: string; text: string }): Promise<void>;
+  scroll(a: { direction: string; amount: number }): Promise<void>;
+  screenshot(): Promise<{ base64: string }>;
+  page(): Promise<Partial<PageSnapshot>>;
+  setBounds(a: { x: number; y: number; width: number; height: number; visible: boolean }): Promise<void>;
+  close(): Promise<void>;
+  addListener(event: "page", cb: (e: PageSnapshot & { loading: boolean }) => void): Promise<Listener>;
 }
 interface Local {
   deviceInfo(): Promise<LocalDeviceInfo>;
@@ -67,7 +64,7 @@ export function createCapacitorPlatform(): Platform {
   const Sys = registerPlugin<System>("KrishSystem");
   const Local = registerPlugin<Local>("KrishLocal");
   const Inference = registerPlugin<Inference>("KrishInference");
-  const P = registerPlugin<Phone>("KrishPhone");
+  const G = registerPlugin<Gecko>("GeckoAgent");
 
   const kv: KVStore = {
     get: async (k) => localStorage.getItem(`krish:${k}`) ?? undefined,
@@ -96,23 +93,20 @@ export function createCapacitorPlatform(): Platform {
       stop: () => Inference.stop(), unload: () => Inference.unload(),
       onProgress: (cb) => { const h = Local.addListener("progress", cb); return () => void h.then((listener) => listener.remove()); },
     },
-    phone: {
+    browser: {
       supported: true,
-      status: () => P.status(),
-      launchableApps: async () => (await P.launchableApps()).apps,
-      setAllowlist: (packages) => P.setAllowlist({ packages }),
-      start: async (taskId) => void (await P.start({ taskId })),
-      resume: async () => void (await P.resume()),
-      stop: async (reason) => void (await P.stop({ reason })),
-      pause: async (reason) => void (await P.pause({ reason })),
-      readScreen: (screenshot) => P.readScreen({ screenshot }),
-      perform: (action) => P.perform(action),
-      openApp: (pkg) => P.openApp({ package: pkg }),
-      confirm: async (title, detail) => (await P.confirm({ title, detail })).allowed,
-      openAccessibilitySettings: () => P.openAccessibilitySettings(),
-      openBatterySettings: () => P.openBatterySettings(),
-      onState: (cb) => { const h = P.addListener("phoneState", cb); return () => void h.then((l) => l.remove()); },
-    } satisfies PhoneHost,
+      open: (url) => G.open({ url }),
+      readDom: async () => (await G.readDom()).value,
+      getText: async () => (await G.getText()).value,
+      click: (target) => G.click({ target }),
+      type: (selector, text) => G.type({ selector, text }),
+      scroll: (direction, amount) => G.scroll({ direction, amount }),
+      screenshot: async () => (await G.screenshot()).base64,
+      page: async () => { const p = await G.page(); return p.url ? { url: p.url, title: p.title ?? "" } : undefined; },
+      setBounds: (r) => G.setBounds(r),
+      close: () => G.close(),
+      onPage: (cb) => { const h = G.addListener("page", cb); return () => void h.then((l) => l.remove()); },
+    } satisfies BrowserHost,
     files: {
       pick: async () => {
         const r = await F.pickFile();

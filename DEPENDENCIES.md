@@ -31,6 +31,7 @@ All were checked for license. `npm audit` (re-run 2026-10-25) reports 3 moderate
 | Gradle | 8.14.3 | Wrapper from the Capacitor template; works with AGP 8.13. |
 | Android Gradle Plugin | 8.13.0 | Matches compileSdk 36. |
 | Kotlin Gradle plugin | 2.4.21 | Plugins are written in Kotlin. Supports Gradle 7.6.3-9.7.0 and AGP 8.5.2-9.3.1. |
+| org.mozilla.geckoview:geckoview-arm64-v8a | 162.0.20261204170453 (`variables.gradle`), repo `maven.mozilla.org` (MPL-2.0) | The agent's own browser with persistent profile and WebExtension bridge. arm64 only; about +90 MB. |
 | AlarmManager (platform) | n/a | Due-time notifications (scheduled tasks, macros). `androidx.work` was removed in part 12. Alarms do not survive reboot; the app re-arms them when opened. | android |
 | androidx appcompat / core / activity / fragment / webkit / splashscreen | see `variables.gradle` | Capacitor template defaults. |
 | compileSdk / targetSdk / minSdk | 36 / 36 / 26 | minSdk 26 for adaptive icons and Keystore behavior. |
