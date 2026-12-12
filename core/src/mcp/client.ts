@@ -38,7 +38,8 @@ export class McpClient {
 
   private async post(body: object, expectId?: number, signal?: AbortSignal): Promise<Rpc | undefined> {
     const headers: Record<string, string> = { "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": PROTOCOL };
-    if (this.apiKey) headers["x-api-key"] = this.apiKey;
+    // Composio Connect keys (ck_...) use their own header; a project key (ak_...) or other server uses x-api-key.
+    if (this.apiKey) headers[this.apiKey.startsWith("ck_") ? "x-consumer-api-key" : "x-api-key"] = this.apiKey;
     if (this.session) headers["mcp-session-id"] = this.session;
     const res = await this.fetchFn(this.url, { method: "POST", headers, body: JSON.stringify(body), signal });
     this.session = res.headers.get("mcp-session-id") ?? this.session;

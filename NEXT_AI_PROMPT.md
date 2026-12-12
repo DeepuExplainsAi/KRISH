@@ -52,6 +52,43 @@ Open https://hark.com (and its docs/demo) and compare behavior item by item agai
 ### 6. Ship
 Open a PR `geckoview-phase1` -> `main` (or merge if the owner agrees) once the E2E checklist passes. Build a final APK via the `build-apk` workflow and give the owner the run link.
 
+## ADDENDUM (2026-12-11): research on hark.com and nightly-labs/openbot
+
+Sources read: hark.com, hark.com/articles/introducing-hark-handoff, TechCrunch 2026-08-05, and a clone of https://github.com/nightly-labs/openbot (desktop Electron app; its mobile app is only a REMOTE client of the desktop host, so no on-device code can be copied. Only the designs below transfer).
+
+### A. Hark features to add (what Hark publicly lists; KRISH status in brackets)
+- Single-thread chat for everyday tasks (book table, expenses from email receipts, research) [have]
+- Persistent memory [have: `Memory`]
+- Projects for big undertakings [have: `Projects`]
+- Handoff = browser agent with a live view of its own browser, navigates sites with no API (Target, Walmart, OpenTable, LinkedIn, DoorDash, Uber Eats), reads DOM + visuals to click/type, builds websites, makes slides, places orders [browser agent has: Phase 2; MISSING: slides/website/file output (add a "make a file" tool that saves via `platform.files.save`), vision step with screenshot to a vision-capable provider]
+- Saved logins / connected accounts: the agent logs in on the user's behalf. KRISH design: the agent browser profile `krish-browser` is persistent; let the user sign in once via a fullscreen sign-in view (reuse `SignInView`, generalise it to any site, add a URL bar), never let the model see passwords. [PARTLY: sign-in view exists only for the 3 subscriptions]
+- "Secured by hark": E2E encryption of data, logins, payments [on-device only; document it; encrypt kv with a Keystore key]
+- Approval checkpoints before sensitive actions [have: `consentKindOf` + confirm dialog]
+- Action Buttons: suggested, prioritised to-dos run start to finish on tap [MISSING: after each reply and on the Home screen, show 2-3 one-tap suggested actions generated from memory, tasks and connected apps]
+- Panels: user describes a mini-app, Hark builds it, user queries it [have: `Panels` (check what it renders); extend to feed from Composio tools, e.g. Strava, Spotify, Venmo, Gmail]
+- Integrations Strava, Spotify, Venmo via Panels [get these through Composio]
+- Apps for web, iOS, Android [Android only; fine]
+- Take over: Hark's pages do NOT mention it, but the owner wants it: see TODO 1.
+Do a REAL comparison before claiming parity (TODO 3). Everything above comes from marketing pages, not from using the product.
+
+### B. Composio: make it work out of the box ("hamesha download ho jaaye")
+Owner wants Composio built in, no hunting for URLs. From the openbot catalog (`resources/plugin-catalog/composio/1.2.1.json`):
+- Server is ONE fixed URL: `https://connect.composio.dev/mcp` (transport http). Gmail, Slack, GitHub, 1000+ apps behind it. The agent is asked to connect an app when it needs one.
+- Two auth ways: (1) OAuth "Sign in" link; (2) API key sent in header **`x-consumer-api-key`**, key starts with **`ck_`** (Composio Settings > Sessions & API Key). A project key `ak_` does NOT work on this URL.
+- DONE in this repo already (commit after this note): `COMPOSIO_CONNECT_URL` in `core/src/mcp/integration.ts`; `McpClient` sends `ck_` keys as `x-consumer-api-key` (others as `x-api-key`); Integrations screen: URL is optional (empty = Composio Connect), the user pastes only the ck_ key. My earlier `x-api-key` guess was wrong.
+- TODO: (a) OAuth sign-in with no key: MCP OAuth 2.1 with PKCE + dynamic client registration or a client-metadata URL (see openbot `src/backend/mcp-oauth-provider.ts`, `docs/architecture/integrations.md`: `refreshAuthorization` to renew without a browser; on invalid_grant drop tokens and show "Sign in needed"; revoke tokens on sign-out per RFC 7009; limit OAuth body to 1 MiB and 20 s; refuse private-address OAuth endpoints). On Android: open the authorize URL in a Custom Tab (`platform.system.openExternal`) and catch the redirect through an Android App Link or custom scheme `krish://mcp-auth` (add an intent-filter in `AndroidManifest.xml` and a Capacitor `appUrlOpen` listener). Store tokens in the Keystore `KeyStore`, never kv. (b) First-run card on Home "Connect your apps (Composio)" so it is one tap. (c) When a tool says an app is not connected, show Composio's connect link as a button. (d) Test with a REAL account: verify the key header and tool list. (e) Keep every tool OFF by default and ask before send/post/pay/delete.
+
+### C. Personal subscriptions: what openbot actually does, and a conflict you must resolve
+openbot does NOT automate chat websites. For "my own paid plan" it runs the provider's OFFICIAL CLI, and the user signs in through the provider's own flow; openbot never reads or stores those credentials (`docs/provider-terms.md`, `docs/architecture/integrations.md`). Sign-in kinds it uses: CLI-owned browser login (Claude `claude auth login --claudeai`, Codex, Gemini), device code (Codex `codex-device`, Grok, Cline, Kimi: user types a short code on the provider page), pasted code (Claude on Linux), API key. Its terms page quotes Anthropic: OAuth is for ordinary use of Claude Code and native apps; third-party products must not offer Claude.ai login or route requests through Free/Pro/Max credentials, and may not "collect, store, or intermediate Claude.ai credentials or session tokens". Anthropic reserves the right to enforce without notice. openbot says it is "not clear" whether its own use is allowed.
+KRISH's Phase 4 types into the claude.ai / chatgpt.com / gemini.google.com WEB pages inside GeckoView. That is the riskiest variant for Claude and ChatGPT (automation of consumer UIs, may break and may get the account limited). Android cannot run the CLIs. Decide, in this order of preference, and tell the owner which you chose and why:
+1. Gemini: Google AI Studio API key (free tier, own Google account) = official and free. Add it as a first-class "Sign in with Google / get free Gemini key" flow. Also check Google OAuth for personal accounts.
+2. ChatGPT: check if OpenAI's Codex device-code OAuth (what openbot's `codex-device` uses) can be done on-device over HTTPS with the user's own ChatGPT plan, and if its terms allow third-party apps. If yes, implement it as a `subscription` adapter variant (device code shown in the sign-in view). If not allowed, keep the web-page route behind an explicit warning.
+3. Claude: official route is an API key. Keep the web route OFF by default with a clear warning (Anthropic's rule above), or remove it.
+Keep the "personal account only, on this phone" behavior: logins stay in per-service GeckoView profiles, never leave the device, never synced. Mirror openbot's wording in the UI: Krish does not sell or pay for model usage; the provider's terms apply to your use.
+
+### D. Always ready after install
+Everything must work right after install with no side loading: GeckoView and the extension are bundled in the APK (done), Composio URL is preset (done), free fallback AIs are built in (done). First-run: one screen offering "Connect Composio", "Sign in to my AI plan", "Add API key", all skippable. Ship via `build-apk` (artifact `krish-debug-apks`); add a release workflow that attaches the signed APK to a GitHub Release so the owner has one stable download link (use repo secrets for the keystore; never commit it).
+
 ## Do not
 - Claim anything works on a device unless you ran it on a device.
 - Send page content, keys, or the MCP URL anywhere but the user's chosen provider (URL/keys never in errors or logs).

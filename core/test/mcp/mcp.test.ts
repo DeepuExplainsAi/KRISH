@@ -35,6 +35,12 @@ describe("McpClient", () => {
     expect(s.seen[3]!.headers["mcp-session-id"]).toBe("S1");
     expect(s.seen[3]!.params as object).toEqual({ name: "GMAIL_SEND_EMAIL", arguments: { to: "a" } });
   });
+  it("sends a Composio Connect ck_ key in x-consumer-api-key", async () => {
+    const s = server({ sseMode: false, text: "" });
+    await new McpClient("https://connect.composio.dev/mcp", "ck_abc", s.fetchFn).listTools();
+    expect(s.seen[0]!.headers["x-consumer-api-key"]).toBe("ck_abc");
+    expect(s.seen[0]!.headers["x-api-key"]).toBeUndefined();
+  });
   it("tool errors become text; auth errors never leak the URL", async () => {
     expect(await new McpClient("https://mcp.test/x", undefined, server({ isError: true, text: "bad" }).fetchFn).callTool("t", {})).toBe("Error: bad");
     const err = await new McpClient("https://mcp.test/secret-token", undefined, server({ status: 401 }).fetchFn).listTools().catch((e: Error) => e.message);

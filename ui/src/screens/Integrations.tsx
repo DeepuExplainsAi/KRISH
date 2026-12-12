@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { COMPOSIO_CONNECT_URL } from "@krish/core";
 import { useT } from "../i18n/useT";
 import { useApp, useAppSelector } from "../state/useStore";
 
@@ -22,7 +23,7 @@ export function Integrations() {
   };
   const connect = (e: React.FormEvent) => {
     e.preventDefault();
-    run(async () => { const n = await app.mcpConnect(url, key || undefined); setUrl(""); setKey(""); return t("mcpSynced", { n: String(n) }); });
+    run(async () => { const n = await app.mcpConnect(url.trim() || COMPOSIO_CONNECT_URL, key || undefined); setUrl(""); setKey(""); return t("mcpSynced", { n: String(n) }); });
   };
   const tools = app.mcp.tools.filter((x) => `${x.name} ${x.description ?? ""}`.toLowerCase().includes(q.toLowerCase())).slice(0, 80);
   const enabled = app.mcp.tools.filter((x) => app.mcp.isEnabled(x.name)).length;
@@ -35,7 +36,7 @@ export function Integrations() {
         <form className="card" onSubmit={connect}>
           <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder={t("mcpUrl")} inputMode="url" autoCapitalize="off" autoCorrect="off" />
           <input value={key} onChange={(e) => setKey(e.target.value)} placeholder={t("mcpKey")} type="password" autoComplete="off" />
-          <button className="primary" type="submit" disabled={busy || !url.trim()}>{t("mcpConnect")}</button>
+          <button className="primary" type="submit" disabled={busy || !(url.trim() || key.trim())}>{t("mcpConnect")}</button>
         </form>
       ) : (
         <div className="card">

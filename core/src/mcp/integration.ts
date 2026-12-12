@@ -18,6 +18,9 @@ export interface ExtraTools {
  * The user's own Composio MCP connection. URL and key live in the secure key store (the URL can contain a token);
  * the synced tool list and the on/off choices are plain data. Every tool starts OFF: the user turns on what the agent may use.
  */
+/** Composio Connect: one MCP server for all the user's connected apps. Sign in key = the ck_ key from Composio Settings > Sessions & API Key. */
+export const COMPOSIO_CONNECT_URL = "https://connect.composio.dev/mcp";
+
 export class McpIntegration {
   private saved: Saved = { tools: [], enabled: [] };
   private client?: McpClient;
@@ -45,7 +48,7 @@ export class McpIntegration {
   }
 
   /** Saves the connection and fetches the tool list. A bad URL or key is not kept. */
-  async connect(url: string, apiKey?: string): Promise<number> {
+  async connect(url: string = COMPOSIO_CONNECT_URL, apiKey?: string): Promise<number> {
     const prevKey = await this.keys.get(API_KEY);
     const client = new McpClient(url.trim(), apiKey?.trim() || undefined, this.fetchFn); // throws on a non-https URL
     const tools = await client.listTools();
