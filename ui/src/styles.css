@@ -273,3 +273,6 @@ button.danger { color: var(--err); }
 .tab-chip .n { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--field); font-size: 11px; }
 .tab-chip .txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tab-chip.on { background: var(--strong); color: var(--on-strong); border-color: transparent; }
+
+.task-window { border: 1px solid var(--glass-line); border-radius: 20px; padding: .8rem; background: var(--glass); display: grid; gap: .5rem; }
+.task-steps { margin: 0; padding-left: 1.1rem; max-height: 12rem; overflow: auto; }
