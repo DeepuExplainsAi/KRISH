@@ -63,8 +63,9 @@ function Controls({ onRevoke }: { onRevoke: () => void }) {
     <section>
       <h2>{t("phone")}</h2>
       <p className="muted">{t("phoneIntro")}</p>
-      <p>{t("phoneState")}: <strong>{status?.state ?? "…"}</strong>{status?.reason ? ` (${status.reason})` : ""}</p>
-      {status?.state !== "idle" && <button className="stop" onClick={() => void phone.stop("user_stop").then(reload)}>{t("stop")}</button>}
+      {status && status.state !== "idle"
+        ? <TaskWindow status={status} log={log.filter((e) => e.taskId === status.taskId)} onChange={reload} />
+        : <p>{t("phoneState")}: <strong>{status?.state ?? "…"}</strong></p>}
 
       <h3>{t("phoneSetup")}</h3>
       <ul className="list">
@@ -183,5 +184,24 @@ function SaveMacro() {
       <button disabled={!title.trim()} onClick={save}>{t("macroSaveBtn")}</button>
       {msg && <p>{msg}</p>}
     </>
+  );
+}
+
+/** Gemini-style task window: live step feed, Take control (pauses the agent), End control (hands back), Stop. */
+function TaskWindow({ status, log, onChange }: { status: PhoneStatus; log: LogEntry[]; onChange: () => void }) {
+  const { t } = useT();
+  const phone = useApp().platform.phone!;
+  const mine = status.state === "paused" && status.reason === "user_control";
+  const run = (p: Promise<unknown>) => void p.then(onChange);
+  return (
+    <div className="task-window">
+      <p><strong>{mine ? t("taskYourControl") : status.state === "paused" ? t("taskNeedsYou") : t("taskWorking")}</strong>
+        {status.state === "paused" && !mine && status.reason ? ` (${status.reason})` : ""}</p>
+      <ol className="task-steps">{log.slice(0, 6).map((e) => <li key={e.id}><small>{new Date(e.at).toLocaleTimeString()} · {e.kind}</small><br />{e.text}</li>)}</ol>
+      {mine || status.state === "paused"
+        ? <button onClick={() => run(phone.resume())}>{t("taskEndControl")}</button>
+        : <button onClick={() => run(phone.pause("user_control"))}>{t("taskTakeControl")}</button>}
+      <button className="stop" onClick={() => run(phone.stop("user_stop"))}>{t("stop")}</button>
+    </div>
   );
 }
