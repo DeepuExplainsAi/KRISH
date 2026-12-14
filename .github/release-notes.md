@@ -1,6 +1,10 @@
 **Unsigned debug builds. NOT tested on a real phone or a real Windows/Linux desktop.** What was checked: typecheck, lint, 301 core / 35 UI / 7 desktop tests, and the Android Kotlin compile for both flavors in CI. See CHECKLIST.md for what was not run.
 
-## What is new: Krish is now a phone-control agent
+## New in v0.2.1
+- **Task window** on the Phone screen: live step feed, **Take control** (pauses the agent so you drive the phone), **End control** (hands back), **Stop**. English and Hindi strings.
+- CI workflows enabled (Kotlin + NDK compile check, release build).
+
+## v0.2.0: Krish is a phone-control agent
 - **Phone control.** An AI can operate the apps you choose on your phone: read the screen, act, check, repeat. Turn on the Accessibility Service in Android Settings, then pick apps.
 - **Allowlist + hard blocklist.** Only your chosen apps. Banking, UPI, wallets, Gmail, SMS, WhatsApp and other private chat, authenticators, password managers, Settings, Play Store and Google account screens can never be used, even if you tick them.
 - **Screen protection.** Password fields are never read. A protected (FLAG_SECURE) or blank screen stops the task. OTP / PIN / CVV / password / login / sign in pauses the task: you log in yourself.
